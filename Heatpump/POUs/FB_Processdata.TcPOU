@@ -6,7 +6,12 @@ VAR_INPUT
 	pd 				: 	REFERENCE TO ST_ProcessData;
 END_VAR
 VAR
-	sensorRaw		:	ST_SensorRaw; 
+	sensorRaw		:	ST_SensorRaw;
+	tonWaterLevelTimeout	:	TON;		// Watchdog: läuft ab, wenn Home Assistant keinen Wasserstand mehr schreibt
+	bWaterLevelReceived		:	BOOL;		// Seit dem Start wurde mindestens ein Wasserstand empfangen
+END_VAR
+VAR CONSTANT
+	WATER_LEVEL_TIMEOUT		:	TIME := T#2M;	// Ohne neuen Wert innerhalb dieser Zeit gilt der Wasserstand als nicht lesbar
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -27,7 +32,19 @@ pd.sensor.pressureDifferenceEvaporator	:= 	RawToRealAnalog(sensorRaw.pressureDif
 
 (* Pressure in Bar - using 4-20mmA Sensors*)
 pd.sensor.pressureHigh	:= 	RawToRealAnalog(sensorRaw.pressureHigh, 0, 18, 10);			(* Range from 0 to 18.0 bar *)
-pd.sensor.pressureLow	:= 	RawToRealAnalog(sensorRaw.pressureLow, -0.5, 7, 10);		(* Range from -0.5 to 7.0 bar *)]]></ST>
+pd.sensor.pressureLow	:= 	RawToRealAnalog(sensorRaw.pressureLow, -0.5, 7, 10);		(* Range from -0.5 to 7.0 bar *)
+
+(* Wasserstand der Quelle - wird von Home Assistant per ADS in 1/10 cm nach GVL.waterLevelFromHA geschrieben.
+   Jeder neue Wert wird übernommen und die Eingangsvariable auf -1 zurückgesetzt. So wird auch ein
+   unveränderter Wert als neue Übertragung erkannt und der Watchdog neu gestartet. *)
+IF GVL.waterLevelFromHA >= 0 THEN
+	pd.sensor.waterLevel 	:= INT_TO_REAL(GVL.waterLevelFromHA) / 10.0;	// 1/10 cm -> cm
+	GVL.waterLevelFromHA 	:= -1;
+	bWaterLevelReceived 	:= TRUE;
+	tonWaterLevelTimeout(IN := FALSE);		// Watchdog neu starten
+END_IF
+tonWaterLevelTimeout(IN := bWaterLevelReceived, PT := WATER_LEVEL_TIMEOUT);
+pd.sensor.waterLevelValid := bWaterLevelReceived AND NOT tonWaterLevelTimeout.Q;]]></ST>
     </Implementation>
     <Method Name="RawToRealAnalog" Id="{355a4604-1918-414d-9adf-7ec3cdd623de}">
       <Declaration><![CDATA[METHOD RawToRealAnalog : REAL

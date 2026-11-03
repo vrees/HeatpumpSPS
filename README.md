@@ -13,11 +13,20 @@ Die WP wird eingeschaltet, wenn eine der beiden Bedingungen zutrifft:
 - Die Boiler-Ladepumpe läuft und der Puffer ist nicht heiss. 
   Heiss bedeutet, wenn die Temperatur 'Puffer oben' 
   um den eingestellten Wert 'Temperatur-Diff. Boiler Laden' höher ist als die Boiler Temperatur. 
+
+Zusätzlich muss der Wasserstand der Quelle höher sein als der eingestellte 'min. Wasserpegel Start' (Default 80 cm).
   
 ## Ausschalt-Bedingung
 Die Wäremepumpe schaltet aus, wenn 
 - die Boiler-Ladepumpe nicht mehr läuft
 - und die Temperatur 'Puffer Mitte' grösser oder gleich ist wie die eingestellte 'max. Temperatur'  
+
+oder wenn der Wasserstand der Quelle unter den eingestellten 'min. Wasserpegel Stopp' fällt (Default 55 cm).
+
+## Wasserstand der Quelle
+Der Wasserstand kommt aus Home Assistant (`sensor.spring_flow_sensor_eth_wasserhoehe`) und wird per ADS in die SPS geschrieben.
+Kommt 2 Minuten lang kein Wert, wird der Wasserstand ignoriert und die WP arbeitet nach den obigen Temperatur-Bedingungen.
+Einrichtung: siehe [doc/HomeAssistant-Wasserstand.md](doc/HomeAssistant-Wasserstand.md)
 
 ## Abkühlen
 Nach dem Ausschalten läuft die Wasserpumpe noch solange nach, dis sich der Verflüssiger Wäretauscher abgekühlt hat.

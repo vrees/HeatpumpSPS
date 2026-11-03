@@ -21,6 +21,8 @@
         userConfirmation				AT %I*	: BOOL;  // Taster für Ein-/Aus-Quittierung - EL1008.2*) 
 		photovoltaicSurplus				AT %I*	: BOOL;  // Photovoltaik Überschuss - gemeldet vom PV-WechselrichterEL1008.4*)
 		photovoltaicBoost				  		: BOOL;  // Photovoltaik Boost - ist kein Sensor - sondern per Click einschaltbar*)
+		waterLevel								: REAL;  // Wasserstand der Quelle in cm (von Home Assistant)
+		waterLevelValid							: BOOL;  // TRUE, wenn innerhalb des Timeouts ein Wasserstand von Home Assistant empfangen wurde
     END_STRUCT
 END_TYPE
 ]]></Declaration>

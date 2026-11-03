@@ -87,12 +87,18 @@ The heat pump control uses the **State Pattern** with polymorphic state objects 
 - Buffer top temp < target ON temp (33°C or 40°C with PV)
 - OR boiler heat request active AND buffer not hot enough (≤ boiler temp + 4°C)
 - AND return temp ≤ 53°C
+- AND source water level > `waterLevelStartMin` (80 cm; ignored if level not valid)
 - AND currently in IDLE state
 
 **Heat pump stops when:**
 - Buffer middle temp ≥ target OFF temp (41°C or 50°C with PV)
 - AND no boiler heat request
 - OR return temp > 53°C
+- OR source water level < `waterLevelStopMin` (55 cm; ignored if level not valid)
+
+**Source water level (Home Assistant):** HA writes `sensor.spring_flow_sensor_eth_wasserhoehe` via ADS
+(`ads.write_data_by_name`) into `GVL.waterLevelFromHA` (INT in 1/10 cm, because the HA service coerces values to int). `FB_Processdata` consumes it (resets to -1) and
+sets `pd.sensor.waterLevelValid` (watchdog 2 min). Setup: `doc/HomeAssistant-Wasserstand.md`.
 
 **After stopping:**
 - Water pump continues until flow-return ΔT < 1.0°C (cooldown complete)

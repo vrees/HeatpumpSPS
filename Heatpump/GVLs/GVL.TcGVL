@@ -9,6 +9,7 @@ VAR_GLOBAL
 	lastErrorsOccurred		:   ARRAY[0..6] OF ST_Event;  	// List of last errors occurred
 	g_LogData : ST_LogBuffer;
 	fbLocalTime				:	FB_LocalSystemTime;			// Lokale Zeit (inkl. Sommer-/Winterzeit) für Zeitstempel
+	waterLevelFromHA		:	INT := -1;					// Wasserstand der Quelle in 1/10 cm (z.B. 824 = 82.4 cm) - wird von Home Assistant per ADS geschrieben (sensor.spring_flow_sensor_eth_wasserhoehe). -1 = kein neuer Wert. INT, weil der HA-Dienst ads.write_data_by_name nur Ganzzahlen akzeptiert
 END_VAR
 ]]></Declaration>
   </GVL>

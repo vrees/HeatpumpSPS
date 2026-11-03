@@ -246,14 +246,16 @@ ELSE
 	events.warningEvents.HighPressureRefrigerationCalc.isTriggered := FALSE;
 END_IF
 
-(* TANK_LEVEL_TOO_LOW *)
-IF FALSE THEN
-	setEventInfo(events, events.warningEvents.WaterTankLevelTooLow, FALSE, 'Wasserstand der Quelle ist zu niedrig');
+(* TANK_LEVEL_TOO_LOW: Wasserstand unter der Stopp-Schwelle (WP stoppt) oder unter der Start-Schwelle (WP startet nicht) *)
+IF isWaterLevelTooLow() THEN
+	setEventInfo(events, events.warningEvents.WaterTankLevelTooLow, FALSE, CONCAT('Wasserstand der Quelle zu niedrig - Wärmepumpe stoppt [cm]: ', ScaleAndRoundString(pd.sensor.waterLevel, 10)));
+ELSIF NOT isWaterLevelOkForStart() THEN
+	setEventInfo(events, events.warningEvents.WaterTankLevelTooLow, FALSE, CONCAT('Wasserstand der Quelle unter Startschwelle - Wärmepumpe startet nicht [cm]: ', ScaleAndRoundString(pd.sensor.waterLevel, 10)));
 END_IF
 
-(* TANK_LEVEL Data missing *)
-IF FALSE THEN
-	setEventInfo(events, events.warningEvents.WaterTankDataMissing, FALSE, 'Keine Daten über den Wasserstand der Quelle verfügbar');
+(* TANK_LEVEL Data missing: Wasserstand wird ignoriert, die WP arbeitet nach der bisherigen Logik *)
+IF NOT pd.sensor.waterLevelValid THEN
+	setEventInfo(events, events.warningEvents.WaterTankDataMissing, FALSE, 'Keine Daten über den Wasserstand der Quelle verfügbar - Wasserstand wird ignoriert');
 END_IF
 
 
@@ -281,7 +283,8 @@ END_VAR
 	((pd.sensor.bufferTopTemperature < calculateTargetTemperatureOn(pd.sensor.photovoltaicSurplus, pd.sensor.photovoltaicBoost)) OR
 	(pd.sensor.boilerHeatRequest = TRUE AND (pd.sensor.bufferTopTemperature <= pd.sensor.boilerTemperature + GVL.configValues.temperatureDiffBoilerLaden)))
 	AND iState.State = E_State.IDLE
-	AND pd.sensor.temperatureReturn <= GVL.configValues.maxReturnTemperature;]]></ST>
+	AND pd.sensor.temperatureReturn <= GVL.configValues.maxReturnTemperature
+	AND isWaterLevelOkForStart();]]></ST>
       </Implementation>
     </Method>
     <Method Name="isTargetTemperatureReached" Id="{72de01e8-9221-4ced-9a58-5c631e2f44e4}">
@@ -293,9 +296,55 @@ END_VAR
         <ST><![CDATA[// In case of State=Running the Heatpump is turned of if following condition are true
 isTargetTemperatureReached := 
 	((pd.sensor.bufferMiddleTemperature >= calculateTargetTemperatureOff(pd.sensor.photovoltaicSurplus, pd.sensor.photovoltaicBoost)) AND (pd.sensor.boilerHeatRequest = FALSE)	
-	  OR pd.sensor.temperatureReturn > GVL.configValues.maxReturnTemperature)
+	  OR pd.sensor.temperatureReturn > GVL.configValues.maxReturnTemperature
+	  OR isWaterLevelTooLow())
 	AND (iState.State = E_State.RUNNING);
 	]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="isWaterLevelOkForStart" Id="{fdc07463-3aee-44a9-aa46-15feb1837e0e}">
+      <Declaration><![CDATA[// TRUE, wenn der Wasserstand der Quelle einen Start erlaubt.
+// Ist kein gültiger Wasserstand verfügbar, wird er ignoriert (bisherige Logik).
+METHOD isWaterLevelOkForStart : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[isWaterLevelOkForStart := NOT pd.sensor.waterLevelValid
+	OR pd.sensor.waterLevel > waterLevelStartThreshold();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="isWaterLevelTooLow" Id="{8fd66526-a306-462d-8207-966eab13ee96}">
+      <Declaration><![CDATA[// TRUE, wenn ein gültiger Wasserstand unter der Stopp-Schwelle liegt -> Wärmepumpe muss stoppen.
+// Ist kein gültiger Wasserstand verfügbar, wird er ignoriert (bisherige Logik).
+METHOD isWaterLevelTooLow : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[isWaterLevelTooLow := pd.sensor.waterLevelValid
+	AND pd.sensor.waterLevel < waterLevelStopThreshold();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="waterLevelStartThreshold" Id="{38a495ff-f6a1-475f-ab16-a888d7bee354}">
+      <Declaration><![CDATA[// Wirksame Start-Schwelle [cm]: Einstellwert begrenzt auf 40.0 - 110.0 cm.
+// Mindestens so hoch wie die Stopp-Schwelle, damit die WP nicht ständig ein- und ausschaltet.
+METHOD waterLevelStartThreshold : REAL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[waterLevelStartThreshold := MAX(LIMIT(40.0, GVL.configValues.waterLevelStartMin, 110.0), waterLevelStopThreshold());]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="waterLevelStopThreshold" Id="{d6965c90-411f-4459-96d7-d865ccd5a1bd}">
+      <Declaration><![CDATA[// Wirksame Stopp-Schwelle [cm]: Einstellwert begrenzt auf 30.0 - 110.0 cm.
+METHOD waterLevelStopThreshold : REAL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[waterLevelStopThreshold := LIMIT(30.0, GVL.configValues.waterLevelStopMin, 110.0);]]></ST>
       </Implementation>
     </Method>
     <Property Name="OffState" Id="{9baf72ca-9c89-4e21-8939-001a0e23445d}">
@@ -353,10 +402,20 @@ END_VAR
 CASE  iState.State OF 
 	E_State.RUNNING:
 		strInfotext := CONCAT('Ausschalt-Bedingung:\nDie Ladepumpe ist nicht eingeschaltet   und\ndie Puffertemperatur Mitte ist grösser als ',  ScaleAndRoundString(calculateTargetTemperatureOff(pd.sensor.photovoltaicSurplus, pd.sensor.photovoltaicBoost), 10));
-		strInfotext := CONCAT(strInfotext, ' °C');	
+		strInfotext := CONCAT(strInfotext, ' °C');
+		IF pd.sensor.waterLevelValid THEN
+			strInfotext := CONCAT(strInfotext, '\noder der Wasserstand der Quelle fällt unter ');
+			strInfotext := CONCAT(strInfotext, ScaleAndRoundString(waterLevelStopThreshold(), 10));
+			strInfotext := CONCAT(strInfotext, ' cm');
+		END_IF
 	E_State.IDLE:
 		strInfotext := CONCAT('Einschalt-Bedingung:\nDie Temperatur am Puffer oben ist niedriger als ',  ScaleAndRoundString(calculateTargetTemperatureOn(pd.sensor.photovoltaicSurplus, pd.sensor.photovoltaicBoost), 10));
 		strInfotext := CONCAT(strInfotext, ' °C    oder\ndie Ladepumpe ist ein und der Puffer ist nicht deutlich wärmer als der Boiler');
+		IF pd.sensor.waterLevelValid THEN
+			strInfotext := CONCAT(strInfotext, '\nund der Wasserstand der Quelle ist höher als ');
+			strInfotext := CONCAT(strInfotext, ScaleAndRoundString(waterLevelStartThreshold(), 10));
+			strInfotext := CONCAT(strInfotext, ' cm');
+		END_IF
 	E_State.COOLDOWN:
 		strInfotext := 'Die Pumpe schaltet aus wenn die Restwärme \naus dem Verflüssiger abtransortiert wurde';
 ELSE

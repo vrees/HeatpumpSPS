@@ -11,6 +11,8 @@ STRUCT
 	minIdleSec 						:	TIME 	:= 	T#10M;	// Minimale Auschalt-Dauer (verhindert haeufiges Einschalten) [Minuten]
 	temperatureDiffBacklashOff 		:	REAL	:= 	1.0; 	// Temperaturdifferenz zwischen Vorlauf und Rücklauf, bei dessen Unterschreiten die Wasserpumpe ausgeschaltet wird
 	temperatureDiffBoilerLaden 		:	REAL	:= 	4.0; 	// Temperaturdifferenz zwischen Puffer oben und Boiler, die unterschritten sein muss, damit die Wärmepumpe einschaltet.
+	waterLevelStartMin				:	REAL	:= 	80.0; 	// Min. Wasserpegel Start: Wärmepumpe darf nur starten, wenn der Wasserstand der Quelle darüber liegt [cm] (40.0 - 110.0)
+	waterLevelStopMin				:	REAL	:= 	55.0; 	// Min. Wasserpegel Stopp: Wärmepumpe stoppt, wenn der Wasserstand der Quelle darunter fällt [cm] (30.0 - 110.0)
 
 	// Limits*)
 	pressureHighMax 				:	REAL	:= 	16; 	// Maximaler Druck auf der Hochdruckseite [bar]

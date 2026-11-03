@@ -116,11 +116,16 @@ END_VAR
       <Declaration><![CDATA[METHOD TargetTemperatureReached : BOOL
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[LogMessage(E_LogType.INFO, 'Boiler oben: ', REAL_TO_STRING (pMachine^.pd.sensor.bufferMiddleTemperature));
-LogMessage(E_LogType.INFO, 'Zieltemperatur (Ausschalttemperatur): ', REAL_TO_STRING (GVL.configValues.targetTemperatureOff));
-LogMessage(E_LogType.INFO, 'Boiler-Ladepumpe: ', BOOL_TO_STRING (pMachine^.pd.sensor.boilerHeatRequest));
+        <ST><![CDATA[IF pMachine^.isWaterLevelTooLow() THEN
+	LogMessage(E_LogType.WARNING, 'Wasserstand der Quelle [cm]: ', ScaleAndRoundString(pMachine^.pd.sensor.waterLevel, 10));
+	ActionSwitchOff('Wasserstand der Quelle zu niedrig. -> ');
+ELSE
+	LogMessage(E_LogType.INFO, 'Boiler oben: ', REAL_TO_STRING (pMachine^.pd.sensor.bufferMiddleTemperature));
+	LogMessage(E_LogType.INFO, 'Zieltemperatur (Ausschalttemperatur): ', REAL_TO_STRING (GVL.configValues.targetTemperatureOff));
+	LogMessage(E_LogType.INFO, 'Boiler-Ladepumpe: ', BOOL_TO_STRING (pMachine^.pd.sensor.boilerHeatRequest));
 
-ActionSwitchOff('Zieltemperatur erreicht. -> ');]]></ST>
+	ActionSwitchOff('Zieltemperatur erreicht. -> ');
+END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="UserPressedConfirmationButton" Id="{34138e8e-29b3-43c6-83b9-21f3a75e6954}">
