@@ -430,7 +430,16 @@ VAR_INPUT
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[THIS^.iState := newState;]]></ST>
+        <ST><![CDATA[// Zentrale Absicherung: Bei JEDEM Übergang in den OffState werden Verdichter, Ventil und Pumpen ausgeschaltet,
+// unabhängig davon, aus welchem Zustand heraus ausgeschaltet wird (z.B. zweiter Klick auf "Aus" im CoolDown).
+IF newState.State = E_State.OFF AND iState.State <> E_State.OFF THEN
+	pd.actor.operatingStateCompressor := FALSE;
+	switchWaterVentil(bOpen := FALSE, pMachine := THIS);	// openFlowVentil := FALSE, closeFlowVentil := TRUE
+	pd.actor.operatingStateWaterPump := FALSE;
+	pd.actor.operatingStateIntermediateCircuitPump := FALSE;
+END_IF
+
+THIS^.iState := newState;]]></ST>
       </Implementation>
     </Method>
     <Property Name="StartWaterFlowState" Id="{86d6b517-590e-4033-9c21-68b1acbabf83}">

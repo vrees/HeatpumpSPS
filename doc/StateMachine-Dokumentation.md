@@ -95,7 +95,7 @@ stateDiagram-v2
 | Übergang | Event | Bedingungen | Aktionen |
 |----------|-------|-------------|----------|
 | **COOLDOWN → IDLE** | Abgekühlt | • (T_Vorlauf - T_Rücklauf) < 1.0°C<br>• und Delta-T am Verdampfer < 1.0°C | • Wasserpumpe ausschalten<br>• Min-Idle-Timer läuft weiter |
-| **COOLDOWN → OFF** | Ausschalt-Button | - | • Wasserpumpe bleibt an<br>• (Kühlung fortsetzen) |
+| **COOLDOWN → OFF** | Ausschalt-Button | - | • Verdichter aus<br>• Ventil schließen<br>• Wasserpumpe + Zwischenkreispumpe aus (zentral in `SetState`) |
 | **COOLDOWN → ERROR** | Fehler erkannt | Beliebiger Fehler | • Fehler loggen |
 
 #### Von ERROR (Fehler)
@@ -329,7 +329,7 @@ Dies zeigt an, dass kein nennenswerter Wärmetransport mehr stattfindet.
 | Von | Nach | Event | Bedingung | Aktion |
 |-----|------|-------|-----------|--------|
 | COOLDOWN | IDLE | WaterHasCooledDown | `(T_Vorlauf - T_Rücklauf) < 1.0°C` | Wasserpumpe = FALSE<br>Timer läuft weiter |
-| COOLDOWN | OFF | UserPressedSwitchOffButton | Ausschalt-Button gedrückt | Pumpe bleibt an<br>(Kühlung fortsetzen!) |
+| COOLDOWN | OFF | UserPressedSwitchOffButton | Ausschalt-Button gedrückt | Verdichter aus, Ventil schließen, Wasserpumpe + Zwischenkreispumpe aus (zentral in `FB_StateMachine.SetState`) |
 | COOLDOWN | ERROR | ErrorDetected | Fehler erkannt | Fehler loggen |
 
 #### Code-Referenz (FB_StateMachine.generateEvents)
