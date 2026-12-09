@@ -7,7 +7,7 @@ Erstellt: 2026-12-09 (Grilling-Session)
 
 | Schritt | Inhalt | Repo | Voraussetzung | Status |
 |---|---|---|---|---|
-| 1 | Manuals herunterladen | SPS | – | ☐ offen |
+| 1 | Manuals herunterladen | SPS | – | ☑ erledigt 2026-12-09 |
 | 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☐ offen |
 | 3 | SPS: Datenstrukturen + Strommessung S0 | SPS | – | ☐ offen |
 | 4 | SPS: Wärmezähler per Modbus TCP | SPS | 3 | ☐ offen |
@@ -159,3 +159,23 @@ Konfiguration: Modul Slave-ID statisch 1 (Holding 1000 = 0x0001), Update-Periode
 ## Umsetzungsnotizen
 
 (von den Umsetzungs-Sessions zu ergänzen)
+
+### Schritt 1 (2026-12-09)
+
+Alle 7 URLs ließen sich laden. Jede PDF ist lesbar und das Modell im Text bestätigt:
+
+| Datei | Sprache | Seiten |
+|---|---|---|
+| `doc/Komponenten/Stromzaehler/B+G_E-Tech_DRT428DC-V3_Datenblatt.pdf` | DE | 1 |
+| `doc/Komponenten/Stromzaehler/B+G_E-Tech_DRT428DC-MID_Anleitung.pdf` | DE | 2 |
+| `doc/Komponenten/Waermezaehler/PolluCom_E_Einbau-und-Betriebsanleitung_MH1110DE.pdf` | DE | 8 |
+| `doc/Komponenten/Waermezaehler/PolluCom_E-S_Technisches_Datenblatt.pdf` | DE | 4 |
+| `doc/Komponenten/Waermezaehler/PolluCom_E-S_Nutzerinformation.pdf` | DE | 1 |
+| `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_Installation_and_User_Guide_EN.pdf` | EN | 70 |
+| `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_Modbus_RTU_Modul_Userguide_EN.pdf` | EN (12/2023) | 26 |
+
+Erkenntnisse für die folgenden Schritte:
+- DRT428DC-V3 laut Datenblatt: S0 nach DIN EN 62053-31 Klasse A, **2000 Imp./kWh, Impulslänge 30 ms**, S0-Klemmen max. 0,8 mm². Laut MID-Anleitung derselben Baureihe: S0 **max. 27 V DC / 20 mA, max. Kabellänge 20 m**. Die 24-V-Beschaltung an der EL1008 passt damit. Die Klemmennummern stehen auf dem Gerät bzw. im Anschlussschema des Datenblatts; vor dem Verdrahten am Zähler prüfen.
+- PolluCom E Anleitung: qp 2,5 = **Baulänge 130 mm**, Anschlussverschraubung R ¾" (bestätigt die Angabe des Nutzers). Optionen: M-Bus (EN 13757-3), Mini-Bus, Fernzählimpulse.
+- Sharky-Guide: Der PDF-Titel nennt „Version 2.2 / SW F02_00“, die URL „2.75 / F03_003“. Der Inhalt ist der Installation & User Guide; die Messraten-Tabelle (Seite 11) und die Modulangaben sind dieselben wie im Abschnitt Fakten.
+- Die deutsche Fassung des Modbus-Userguides (2025) gibt es bei Diehl nur mit Login. Abgelegt ist deshalb die englische Fassung 12/2023.
