@@ -8,7 +8,7 @@ Erstellt: 2026-12-09 (Grilling-Session)
 | Schritt | Inhalt | Repo | Voraussetzung | Status |
 |---|---|---|---|---|
 | 1 | Manuals herunterladen | SPS | – | ☑ erledigt 2026-12-09 |
-| 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☐ offen |
+| 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☑ erledigt 2026-12-09 |
 | 3 | SPS: Datenstrukturen + Strommessung S0 | SPS | – | ☐ offen |
 | 4 | SPS: Wärmezähler per Modbus TCP | SPS | 3 | ☐ offen |
 | 5 | SPS: COP-Rechnung + Einbindung MAIN | SPS | 3, 4 | ☐ offen |
@@ -150,7 +150,7 @@ Konfiguration: Modul Slave-ID statisch 1 (Holding 1000 = 0x0001), Update-Periode
 1. Manuals: jede PDF lesbar, Modell im Text bestätigt.
 2. Build in XAE fehlerfrei (Nutzer); vorher XML/GUIDs/plcproj gegen bestehende Dateien geprüft.
 3. S0: nach Abgleich 24 h PLC-Zählerstand vs. DRT428DC-Display (≤ 0,01 kWh Abweichung); P_el im RUNNING 2–3,3 kW.
-4. Modbus vom PC: `modpoll -m tcp -a 1 -r 1 -c 64 -t 3:float 192.168.178.15` → Werte = Sharky-Display.
+4. Modbus vom PC: `modpoll -m tcp -a 1 -r 1 -c 32 -t 3:float -f 192.168.178.15` (oder `mbpoll … -B -1`) → Werte = Sharky-Display (Korrektur aus Schritt 2: `-f` für Big-Endian-Floats, `-c` zählt Floats).
 5. SPS-Werte vs. Sharky-Display (Energie, Durchfluss, Temperaturen); Live-P_th vs. Register „Leistung“; COP 3,3–5,4.
 6. Fehlerfall: Gateway abziehen → nach 180 s `meterOk` FALSE, Log-Eintrag, COP „–“, Zustandsmaschine unbeeinflusst.
 7. Tageswechsel → `copToday` neu.
@@ -179,3 +179,31 @@ Erkenntnisse für die folgenden Schritte:
 - PolluCom E Anleitung: qp 2,5 = **Baulänge 130 mm**, Anschlussverschraubung R ¾" (bestätigt die Angabe des Nutzers). Optionen: M-Bus (EN 13757-3), Mini-Bus, Fernzählimpulse.
 - Sharky-Guide: Der PDF-Titel nennt „Version 2.2 / SW F02_00“, die URL „2.75 / F03_003“. Der Inhalt ist der Installation & User Guide; die Messraten-Tabelle (Seite 11) und die Modulangaben sind dieselben wie im Abschnitt Fakten.
 - Die deutsche Fassung des Modbus-Userguides (2025) gibt es bei Diehl nur mit Login. Abgelegt ist deshalb die englische Fassung 12/2023.
+
+### Schritt 2 (2026-12-09)
+
+Neu: `doc/COP-Messung.md`. Geändert: `doc/Detaillierter-Klemmenplan.md` (Version 1.2, Term 18 CH2), `CLAUDE.md` (Abschnitt „Energie/COP“).
+
+Erkenntnisse und Entscheidungen:
+- **S0-Polung:** Klemme 20 = S0+, Klemme 21 = S0−. Das steht so im Anschlussschema des V3-Datenblatts und der MID-Anleitung.
+  Eingebaut ist der V3 (Foto). Es gelten also **2000 Imp./kWh / 30 ms**. Die 1000 Imp./kWh / 90 ms der MID-Anleitung gelten nicht.
+- **EL1008 ist 1-Leiter-Technik:** Sie hat keine 24-V-Klemmstelle. Die +24 V für Kl. 20 müssen aus dem DR-4524 kommen, weil der Eingang sich auf dessen 0-V-Powerkontakte bezieht.
+  Kanal 2 = Klemmstelle 5 (Beckhoff-Belegung: links Eingänge 1/3/5/7, rechts 2/4/6/8). Ein Vorwiderstand ist nicht nötig (3 mA ≪ 20 mA).
+- **P_el-Anzeigeschwelle:** Wegen des 60-s-Timeouts aus Schritt 3 erscheint P_el < 30 W als 0. Die Energie zählt trotzdem.
+- **Verifikation 4 korrigiert:** modpoll liest 32-Bit-Werte standardmäßig mit vertauschter Wortreihenfolge. Für den Sharky (Big-Endian) braucht es `-f` (mbpoll: `-B`).
+  Mit `-t 3:float` zählt `-c` Floats, also `-c 32` = 64 Register.
+- **Für Schritt 4:**
+  - Einheiten-Codes prüfen: Adr. 7 = 3 (kWh), 27 = 34 (kW), 37 = 27 (m³/h). Der Zähler kann auch MWh oder GJ liefern.
+    Bei Abweichung `meterOk := FALSE` mit Log, oder umrechnen.
+  - Diehl empfiehlt Int32 + Koeffizient statt Float. Für ±5 % genügt Float.
+  - Der Koeffizient (Adr. 2) zeigt die Energieauflösung. Bei 1 kWh ist der Zyklus-COP kurzer Zyklen grob.
+  - Fehlercode 0x0100 = Modul erreicht den Zähler nicht, 0x0010 = E-5 (Update-Periode zu kurz).
+- **Gateway-Speicher-Modus:** Ab Werk ist das Waveshare ein „Storage-type gateway“. Es kann bei Modulausfall weiter gepufferte Werte liefern, dann greift der Modbus-Timeout nicht.
+  In Schritt 8 abschalten (in `doc/COP-Messung.md` 5.2 beschrieben).
+  Geht das nicht, sollte Schritt 4 zusätzlich „eingefrorene“ Werte erkennen (z. B. Durchfluss/Temperaturen über `heatMeterTimeoutSec` exakt unverändert, während der Verdichter läuft).
+- **Gateway-Versorgung:** Das Waveshare-Wiki nennt 9–24 V DC. Der DR-4524 liefert nominal 24 V, also an der Obergrenze.
+  In Schritt 8 vor dem Anschließen das Typenschild prüfen und die DR-4524-Ausgangsspannung messen.
+  Default-IP 192.168.1.200 (nach Werksreset .254), Modus „Modbus TCP<-->RTU“ → Port 502 automatisch.
+  Das Wiki sagt nichts zu einem eingebauten 120-Ω-Abschluss. Deshalb sind 2 externe Widerstände eingeplant.
+- **RS485:** Diehl 90 (+) → Gateway A, 91 (−) → B. Den Schirm laut Diehl nicht auflegen. Keine GND-Ader, weil das Modul isoliert ist.
+- **`CLAUDE.md`:** Der Verweis auf die nicht vorhandene `doc/Klemmen-Zusammenfassung.md` ist auf `doc/Detaillierter-Klemmenplan.md` korrigiert. Die Liste „Key Components“ ist sonst unverändert (8 PT1000 / 8 DI waren schon vorher veraltet).

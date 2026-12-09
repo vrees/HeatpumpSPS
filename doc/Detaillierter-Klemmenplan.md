@@ -11,12 +11,12 @@
 | 2        | Analog Ein     | 4-20 mA     |
 | 10       | Analog Ein     | PT1000      |
 | 1        | Analog Ein     | 0-10 V      |
-| 9        | Digital Ein    |             |
+| 10       | Digital Ein    | davon 1 S0-Impulseingang (Stromzähler) |
 | 3        | Digital Aus    | 24V DC      |
 | 3        | Relais Aus     | 230V AC     |
 
-- **Gesamt: 28**
-- 22 Eingänge
+- **Gesamt: 29**
+- 23 Eingänge
 - 6 Ausgänge
 
 ## Übersicht der EtherCAT-Module
@@ -33,8 +33,11 @@ Alle Module sind unter dem EK1200 Bus-Koppler (Term 10) zusammengefasst.
 | 7    | **EL3204** | Analog Input   | PT1000 Temperatursensoren (2. Modul) | 4      | 4               |
 | 8    | **EL2622** | Relay Output   | 230V AC Relaisausgang Zwischenkreis  | 2      | 1               |
 | 9    | **EL2622** | Relay Output   | 230V AC Relaisausgänge Wasserventil  | 2      | 2               |
-| 18   | **EL1008** | Digital Input  | 24V DC Digitaleingänge (2. Modul)    | 8      | 1               |
+| 18   | **EL1008** | Digital Input  | 24V DC Digitaleingänge (2. Modul)    | 8      | 2               |
 | 19   | **EL3204** | Analog Input   | PT1000 Temperatursensoren (3. Modul) | 4      | 2               |
+
+**Nicht über EtherCAT:** Der Wärmezähler Sharky 775 (COP-Messung) ist per Modbus TCP über das Gateway
+Waveshare RS485 TO ETH (B), 192.168.178.15:502, angebunden. Siehe `doc/COP-Messung.md`.
 
 ---
 
@@ -511,11 +514,27 @@ Alle Module sind unter dem EK1200 Bus-Koppler (Term 10) zusammengefasst.
 | **Verwendung**   | Überwachung Sole-Kreislauf im Verdampfer                                                     |
 | **Besonderheit** | Invertierte Logik! TRUE = OK                                                                 |
 
-### Kanäle 2-8: Nicht belegt
+### Kanal 2: S0-Impuls Stromzähler (COP-Messung)
+
+| Parameter        | Wert                                                                                         |
+|------------------|----------------------------------------------------------------------------------------------|
+| **Klemme**       | Term 18 (EL1008) - Channel 2 = **Klemmstelle 5** (rechte Reihe oben)                         |
+| **Signal-Name**  | `s0PulseElectricMeter`                                                                       |
+| **Variable**     | `pd.sensor.s0PulseElectricMeter` (AT %I*)                                                    |
+| **Typ**          | Eingang, Digital (24V DC), Impulseingang                                                     |
+| **Sensor**       | S0-Ausgang Stromzähler B+G E-Tech DRT428DC-V3 (Optokoppler, max. 27 V DC / 20 mA)            |
+| **Anschluss**    | +24 V (DR-4524) → Zähler **Kl. 20 (S0+)**; Zähler **Kl. 21 (S0−)** → Term 18 Klemmstelle 5   |
+| **Impulse**      | 2000 Imp./kWh (0,5 Wh je Impuls), Impulslänge 30 ms                                          |
+| **Logik**        | TRUE = Impuls (Optokoppler leitet)                                                           |
+| **Auswertung**   | Steigende Flanke (R_TRIG) in `FB_ElectricMeter` → Zählerstand und P_el                       |
+| **Verwendung**   | Energie/COP (`pd.energy`), keine Rückwirkung auf die Zustandsmaschine                        |
+| **Details**      | `doc/COP-Messung.md`, Abschnitt 3.1 (Verdrahtung, Prüfung)                                   |
+
+### Kanäle 3-8: Nicht belegt
 
 | Parameter  | Wert                          |
 |------------|-------------------------------|
-| **Klemme** | Term 18 (EL1008) - CH 2 bis 8 |
+| **Klemme** | Term 18 (EL1008) - CH 3 bis 8 |
 | **Status** | Nicht belegt / Reserve        |
 
 ---
@@ -605,7 +624,7 @@ Alle Module sind unter dem EK1200 Bus-Koppler (Term 10) zusammengefasst.
 
 **Anschluss 0-10V:** 3-Leiter (+ Speiseleitung 24V DC, Signal 0-10V, - Signal-GND)
 
-### Digitale Eingänge (24V DC) - 9 Stück
+### Digitale Eingänge (24V DC) - 10 Stück
 
 | Nr | Signal                          | Term | Modul  | Kanal | Funktion                      | Logik              |
 |----|---------------------------------|------|--------|-------|-------------------------------|--------------------|
@@ -618,8 +637,10 @@ Alle Module sind unter dem EK1200 Bus-Koppler (Term 10) zusammengefasst.
 | 7  | `incidentHighPressure`          | 6    | EL1008 | CH 7  | Hochdruck-Thermostat          | TRUE = ausgelöst   |
 | 8  | `incidentLowPressure`           | 6    | EL1008 | CH 8  | Niederdruck-Thermostat        | TRUE = ausgelöst   |
 | 9  | `incidentFlowIntermediateCircuit` | 18 | EL1008 | CH 1  | Durchfluss Zwischenkreis OK   | TRUE = OK (!)      |
+| 10 | `s0PulseElectricMeter`          | 18   | EL1008 | CH 2  | S0-Impuls Stromzähler         | TRUE = Impuls      |
 
-**Anschluss:** Schließer-Kontakte gegen 24V DC
+**Anschluss:** Schließer-Kontakte gegen 24V DC. Der S0-Ausgang des Stromzählers wird genauso angeschlossen:
+Kl. 20 (S0+) an +24 V, Kl. 21 (S0−) an den Eingang. Die +24 V müssen vom DR-4524 kommen, weil die EL1008 sich auf dessen 0-V-Powerkontakte bezieht.
 
 ### Digitale Ausgänge (24V DC) - 3 Stück
 
@@ -719,6 +740,7 @@ pressureDifferenceEvaporator [mbar] = (rawValue / 32767) * 200
 | Durchflusswächter Quellwasser | Funktion prüfen       | Schaltet bei 1800 L/h  |
 | Durchflusswächter Zwischenkreis | Funktion prüfen    | Schaltpunkt prüfen     |
 | Wasserventil                | Öffnen/Schließen testen | Frei beweglich         |
+| Stromzähler S0 (Term 18 CH 2) | Zählerstand SPS ↔ Display | Abweichung ≤ 0,1 % (sonst neu abgleichen, Verdrahtung prüfen) |
 
 ### Fehlersuche
 
@@ -729,6 +751,8 @@ pressureDifferenceEvaporator [mbar] = (rawValue / 32767) * 200
 | Drucksensor zeigt 0 bar        | Stromschleife unterbrochen     | 4-20 mA messen                      |
 | Ventil öffnet nicht            | Relais defekt oder Spule       | Spannung an Ventil messen (230V AC) |
 | Pumpe schaltet nicht           | EL2622 Relais prüfen           | Spannung am Relaisausgang messen    |
+| P_el bleibt 0 / Stromzählerstand steigt nicht | S0 verpolt, 24 V fehlt, Ader lose | LED Term 18 Kanal 2 muss synchron zur S0-LED am Zähler blinken; Kl. 20/21 tauschen; 24 V an Kl. 20 messen |
+| LED Term 18 Kanal 2 leuchtet dauernd | Eingang direkt an +24 V (Optokoppler überbrückt) | Adern an Kl. 20/21 prüfen |
 
 ---
 
@@ -742,6 +766,7 @@ pressureDifferenceEvaporator [mbar] = (rawValue / 32767) * 200
 - `Heatpump/DUTs/ST_SensorRaw.TcDUT` - Rohdaten-Struktur mit EtherCAT-Modulzuordnung
 - `Heatpump/POUs/FB_Processdata.TcPOU` - Sensor-Umrechnung (Code)
 - `doc/Zuordnungen.xml` - TwinCAT I/O-Verknüpfungen (maßgeblich!)
+- `doc/COP-Messung.md` - Strom-/Wärmezähler, S0- und RS485-Verdrahtung, Modbus-Register
 
 ---
 
@@ -751,3 +776,4 @@ pressureDifferenceEvaporator [mbar] = (rawValue / 32767) * 200
 |---------|------------|-------------|----------------------------------------------------------------------|
 | 1.0     | 2025-01-24 | Claude Code | Initiale Dokumentation erstellt                                      |
 | 1.1     | 2026-03-06 | Claude Code | Term 8 EL2622 (Zwischenkreispumpe), Term 18 EL1008 (Zwischenkreis-Durchfluss), Term 19 EL3204 (Quellwasser-Temperaturen) hinzugefügt; incidentFlow → incidentWaterFlow umbenannt |
+| 1.2     | 2026-12-09 | Claude Code | Term 18 EL1008 Kanal 2: S0-Impuls Stromzähler DRT428DC-V3 (`s0PulseElectricMeter`, Kl. 20/21) für die COP-Messung; DI 9 → 10; Hinweis Wärmezähler per Modbus TCP |

@@ -18,6 +18,7 @@ This is a TwinCAT 3 PLC project for controlling a water/water heat pump system. 
 - 1x 0-10V pressure differential sensor (evaporator)
 - 8x digital inputs (alarms, status, user inputs)
 - 5x outputs (3x digital, 2x 230V AC relays)
+- Energy meters for COP: electricity meter DRT428DC-V3 (S0 → EL1008 Term 18 CH2), heat meter Sharky 775 (Modbus TCP via gateway) – see "Energie/COP"
 
 ## Project Structure
 
@@ -104,6 +105,20 @@ sets `pd.sensor.waterLevelValid` (watchdog 2 min). Setup: `doc/HomeAssistant-Was
 - Water pump continues until flow-return ΔT < 1.0°C (cooldown complete)
 - System stays in IDLE for minimum 10 minutes before restart
 
+## Energie/COP
+
+Online COP measurement, implemented on branch `feature/cop-messung` (status table in `doc/plans/COP-Messung-Umsetzungsplan.md`).
+Concept, wiring, Modbus registers, formulas and commissioning: `doc/COP-Messung.md`.
+
+- **Electric:** DRT428DC-V3 S0 output (terminal 20 = S0+ on +24 V, 21 = S0− → EL1008 Term 18 CH2; 2000 imp/kWh, 30 ms)
+  → `pd.sensor.s0PulseElectricMeter` → `FB_ElectricMeter` (energy from pulse count, P_el from pulse interval). Balance boundary = whole system (compressor, pumps, control).
+- **Thermal:** Diehl Sharky 775 (return line, battery) + Modbus RTU module → Waveshare RS485 TO ETH (B) gateway `192.168.178.15:502`
+  → `FB_HeatMeterModbus` (TF6250 / `Tc2_ModbusSrv`, `FB_MBReadInputRegs`, big-endian floats). The module refreshes its registers at most every 60 s.
+- **`FB_CopCalculator`:** live COP (P_th = k × 1.15 × meter flow × SPS ΔT flow/return, k self-calibrated per cycle) and period COP (last cycle, today, month, year) from meter readings.
+- **`FB_Energy`** calls the three FBs; MAIN: `fbEnergy(pd := pd);` after `fbProcessdata`. No feedback into `FB_StateMachine`; meter faults are informational only (LogMessage, `meterOk`, COP shown as "–").
+- **Data:** `pd.energy : ST_Energy` (live values), `GVL.energyPersistent : ST_EnergyPersistent` (pulse counter, offset, period start values, calibration factor),
+  new `GVL.configValues` parameters `s0PulsesPerKWh`, `electricMeterSetReading`, `heatMeterIp`, `heatMeterUnitId`, `heatMeterPollSec`, `heatMeterTimeoutSec`, `copSettlingSec`.
+
 ## Common Development Tasks
 
 ### Opening the Project
@@ -137,7 +152,7 @@ sets `pd.sensor.waterLevelValid` (watchdog 2 min). Setup: `doc/HomeAssistant-Was
 - Event handling: Each state's event methods determine valid transitions
 
 ### I/O Configuration
-- I/O mapping documented in: `doc/Klemmen-Zusammenfassung.md`
+- I/O mapping documented in: `doc/Detaillierter-Klemmenplan.md` (links: `doc/Zuordnungen.xml`)
 - EtherCAT configuration: `_Config/IO/Gerät 1 (EtherCAT)/`
 - Modules: EL3152 (4-20mA), EL3204 (PT1000), EL3102 (0-10V), EL1008 (DI), EL2004 (DO), EL2622 (relays)
 - To add I/O: Scan devices in TwinCAT, link variables in `FB_Processdata`
