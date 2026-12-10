@@ -14,7 +14,7 @@ Erstellt: 2026-12-09 (Grilling-Session)
 | 5 | SPS: COP-Rechnung + Einbindung MAIN | SPS | 3, 4 | ☐ offen |
 | 6 | HMI: Dashboard-Kachel + Settings | HMI | 3–5 | ☐ offen |
 | 7 | InfluxDB-Brücke erweitern | InfluxDb | 3–5 | ☐ offen |
-| 8 | Hardware-Bestellung + Inbetriebnahme (Nutzer) | – | 1–7 | ☐ offen |
+| 8 | Hardware-Bestellung + Inbetriebnahme (Nutzer) | – | 1–7 | ◐ Wärmezähler bestellt 2026-12-10 (Sharky 775 3057150, gebraucht); Rest offen |
 
 ## Arbeitsregeln für jede Umsetzungs-Session
 
@@ -39,6 +39,7 @@ Bisher wird der COP manuell aus abgelesenen Strom- und Wärmezählerständen ber
 | Q5 | Protokoll WMZ | **Modbus RTU** (Modul im Sharky) → **RS485↔Modbus-TCP-Gateway** → CX5110 mit vorhandener Lizenz **TF6250** (`Tc2_ModbusSrv`); keine neue Klemme/Lizenz |
 | Q6 | Stromzähler | DRT428DC-V3 bleibt, **S0 (2000 Imp/kWh, 30 ms) → EL1008 Term 18 CH2** |
 | Q7/Q16 | Einbau | Gleicher Ort wie PolluCom, **qp 2,5 m³/h, 130 mm, G1B, Rücklauf** |
+| Q17 (2026-12-10) | Beschaffung WMZ | **Gebrauchter Sharky 775, Art.-Nr. 3057150, Bj. 2018**, eBay (gewerblich), 79,20 €; Energie in **MWh**. Batterietyp (A/D) bei Lieferung prüfen: A-Zelle → neue D-Zelle einsetzen oder Update-Periode 1800 (180 s). Modbus-Modul separat (Diehl 3071008/3071093) |
 | Q9 | Versorgung WMZ | **D-Zelle** (16 J.) → Modul liest max. alle **60 s**; Live-P_th rechnet die SPS selbst. Modbus-Modul braucht eigenes SELV-Netzteil 12–24 V (Kabel ≤ 1 m) am Einbauort |
 | Q11 | Gateway | **Waveshare „RS485 TO ETH (B)“**, 24 V aus DR-4524, feste IP im Heimnetz (Vorschlag 192.168.178.15) |
 | Q8 | TUF-2000M | Nicht Teil des Vorhabens (läuft via ESP32 → HA). Hinweis: `doc/TUF-2000M-Messbereich.png` kam mit Commit 5cc5f0b ins Repo |
@@ -56,6 +57,11 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
 - Freie I/Os: Term 18 EL1008 CH2–8, Term 5 EL3102 CH2, Term 19 EL3204 CH3–4, EL2004 CH4, Term 8 EL2622 CH2.
 - DRT428DC-V3: 3×230/400 V, 20(80) A, S0 2000 Imp/kWh, Impulsdauer 30 ms, kein Bus. Zählerstand 6171,73 kWh am 2026-12-09.
 - Sharky 775 Messraten: D-Zelle Durchfluss 1 s / Temperatur 4 s; Auslesen über Modul max. 1×/min (sonst Fehler E-5); Netzbetrieb unbegrenzt.
+  A-Zelle: Temperatur 16 s, Auslesen max. alle 3 min. Die Versorgung (A-/D-Zelle, Netzteil 24 V AC / 230 V AC) ist laut Handbuch im Feld tauschbar.
+- Gekaufter Zähler (Typenschild, `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_3057150.png`): SHARKY 775, Art.-Nr. 3057150, SN 6 DME40 6398 4080,
+  Bj. 2018 (CE M18 0102), qp 2,5 / qs 5 / qi 0,025 m³/h, DN20, PN16, Pt500, Klasse 2, Anzeige MWh mit 3 Nachkommastellen (1 kWh Auflösung).
+- Einbaumaße: Am PolluCom gemessen ≈ 33 mm Außengewinde = G1. PolluCom qp 2,5 und Sharky qp 2,5/DN20 haben beide 130 mm, G1B, Verschraubung R¾.
+  Das ist ein direkter Austausch: vorhandene Verschraubungen weiter nutzen, 2 neue Flachdichtungen G1.
 - Sharky-775-Modbus-Modul (Diehl Userguide 12/2023): 12–24 V AC/DC, max. 500 mW, Netzteil ≤ 1 m, 100-mA-Sicherung empfohlen; RS485 Klemmen 90/91; 9600 8N1 default; FC 0x03/0x04; Big-Endian (MSB first, kein Word-Swap).
   Float-Register (Modbus-Adresse, je 2 Reg., Input oder Holding): Energie 8, Volumen 18, Leistung 28, Durchfluss 38, T-Vorlauf 46, T-Rücklauf 54, ΔT 62. Fehlercode Adr. 164 (0x0000 = OK, z. B. 0x0028 = E-4).
   Konfiguration (Holding): 1000 Slave-ID (Default 0x0101 = automatisch aus Seriennummer → auf 0x0001 statisch setzen), 1001 Update-Periode in 0,1 s (Default 600 = 60 s; bei D-Zelle nicht kleiner), 1002 Baudrate, 1005 Parität.
@@ -109,7 +115,7 @@ Jeden Download in einem eigenen leeren Scratch-Ordner prüfen (pdfinfo/pdftotext
 ## Schritt 4 – SPS: Wärmezähler per Modbus TCP
 
 - Bibliothek `Tc2_ModbusSrv` in `Heatpump.plcproj` referenzieren. Nutzer-Aktion: prüfen, ob TF6250-Runtime (CE-Paket) auf dem CX installiert ist.
-- Neu `POUs/energy/FB_HeatMeterModbus.TcPOU`: alle `heatMeterPollSec` `FB_MBReadInputRegs` (Adr. 0, 64 Reg.) und Adr. 164 (1 Reg.) an `heatMeterIp:502`, Unit-ID `heatMeterUnitId`; Big-Endian-Floats dekodieren; Werte in `pd.energy`; `meterOk := FALSE` nach `heatMeterTimeoutSec` ohne gültige Antwort oder bei Fehlercode ≠ 0; Flanken → `LogMessage` bei Ausfall/Wiederkehr.
+- Neu `POUs/energy/FB_HeatMeterModbus.TcPOU`: alle `heatMeterPollSec` `FB_MBReadInputRegs` (Adr. 0, 64 Reg.) und Adr. 164 (1 Reg.) an `heatMeterIp:502`, Unit-ID `heatMeterUnitId`; Big-Endian-Floats dekodieren; Einheiten-Codes auswerten (Zähler 3057150 liefert Energie in MWh → × 1000); Werte in `pd.energy`; `meterOk := FALSE` nach `heatMeterTimeoutSec` ohne gültige Antwort oder bei Fehlercode ≠ 0; Flanken → `LogMessage` bei Ausfall/Wiederkehr.
 
 **Fertig wenn:** Code; Test erst mit Hardware (Schritt 8).
 
@@ -142,8 +148,8 @@ Jeden Download in einem eigenen leeren Scratch-Ordner prüfen (pdfinfo/pdftotext
 ## Schritt 8 – Hardware & Inbetriebnahme (Nutzer)
 
 Vor Bestellung prüfen: Sharky-Fühler (Pt500, direkt eintauchend, M10×1) passt in vorhandenen Kugelhahn; 230 V am Einbauort für Modul-Netzteil.
-Stückliste: Sharky 775 qp 2,5 / 130 mm / G1B / Rücklauf / D-Zelle / Pt500 + Modbus-RTU-Modul; SELV-Netzteil 12–24 V am Einbauort (≤ 1 m) + 100-mA-Sicherung; Waveshare RS485 TO ETH (B); verdrilltes Kabel (z. B. J-Y(St)Y 2×2×0,8); 2× 120 Ω.
-Konfiguration: Modul Slave-ID statisch 1 (Holding 1000 = 0x0001), Update-Periode 600; Gateway feste IP 192.168.178.15, Modus Modbus TCP↔RTU, 9600 8N1. Danach Verifikation unten.
+Stückliste: Sharky 775 qp 2,5 / 130 mm / G1B / Rücklauf / Pt500 (✔ bestellt 2026-12-10: 3057150, gebraucht; Batterietyp bei Lieferung prüfen) + Modbus-RTU-Modul (Diehl 3071008/3071093); 2 Flachdichtungen G1; ggf. D-Zelle; SELV-Netzteil 12–24 V am Einbauort (≤ 1 m) + 100-mA-Sicherung; Waveshare RS485 TO ETH (B); verdrilltes Kabel (z. B. J-Y(St)Y 2×2×0,8); 2× 120 Ω.
+Konfiguration: Modul Slave-ID statisch 1 (Holding 1000 = 0x0001), Update-Periode 600 (D-Zelle) bzw. 1800 (A-Zelle); Gateway feste IP 192.168.178.15, Modus Modbus TCP↔RTU, 9600 8N1. Danach Verifikation unten.
 
 ## Verifikation (Gesamt)
 
@@ -207,3 +213,22 @@ Erkenntnisse und Entscheidungen:
   Das Wiki sagt nichts zu einem eingebauten 120-Ω-Abschluss. Deshalb sind 2 externe Widerstände eingeplant.
 - **RS485:** Diehl 90 (+) → Gateway A, 91 (−) → B. Den Schirm laut Diehl nicht auflegen. Keine GND-Ader, weil das Modul isoliert ist.
 - **`CLAUDE.md`:** Der Verweis auf die nicht vorhandene `doc/Klemmen-Zusammenfassung.md` ist auf `doc/Detaillierter-Klemmenplan.md` korrigiert. Die Liste „Key Components“ ist sonst unverändert (8 PT1000 / 8 DI waren schon vorher veraltet).
+
+### Beschaffung Wärmezähler (2026-12-10, Schritt 8 teilweise)
+
+Bestellt: gebrauchter **Sharky 775, Art.-Nr. 3057150**, Bj. 2018, eBay (gewerblicher Händler), 79,20 €. Details, Prüfliste bei Lieferung und Einbaumaße stehen in `doc/COP-Messung.md` Abschnitt 2.
+
+Erkenntnisse:
+- **Keine allgemeingültige Bestellnummer:** Die Diehl-Artikelnummern (30xxxxx) stehen für komplette Konfigurationen. Für DN20/130 mm/qp 2,5 kursieren mehrere Nummern (u. a. 3068336, 3063422, 3063433).
+  Einen öffentlichen Bestellschlüssel gibt es nicht. Diehl verkauft nur über Fachhändler. Die Bestellangaben für ein Neugerät stehen in `doc/COP-Messung.md` 2.4.
+- **Vergleich mit dem Alternativangebot 3040222** (Bj. 2013, „Hydrometer“, 99 €): Gewählt wurde der jüngere Zähler wegen der Batterie-Restlaufzeit, des geringeren Risikos bei der Modbus-Modul-Kompatibilität (keine Mindest-Firmware dokumentiert) und des Preises.
+  E-7 auf dem Foto des Alternativangebots bedeutet „Luft in der Messstrecke“, bei leerem Zähler normal.
+- **Batterie:** Die Standardversion hat eine A-Zelle (bis 11–12 Jahre). Bei A-Zelle erlaubt das Handbuch nur alle 3 min eine Auslesung.
+  Deshalb bei Lieferung prüfen und entweder eine neue D-Zelle einsetzen (Q9 bleibt gültig) oder die Update-Periode auf 1800 stellen.
+  Für Schritt 4 hat das keine Folgen: Das Modul antwortet jederzeit aus seinem Puffer, nur `meterLastUpdate` ändert sich seltener.
+- **Einheit MWh:** Der Zähler zeigt MWh mit 3 Nachkommastellen. Schritt 4 muss den Einheiten-Code (Adr. 7 = 4) auswerten und auf kWh umrechnen (in Schritt 4 ergänzt).
+- **Einbauort:** Im Auslieferungszustand ist Rücklauf („Outlet“) eingestellt. Umstellen ist insgesamt 8-mal möglich, laut Handbuch vor dem Befüllen. Beim gebrauchten Zähler in Schleife 3 prüfen.
+- **Modbus-Modul:** Diehl-Art.-Nr. 3071008 bzw. 3071093 (französische Händler, z. B. Comptoir des Pros 156,96 € netto). Die passende Nummer beim Händler bestätigen lassen.
+- **Unterlagen:** Der Nutzer hat die deutsche Installations- und Bedienungsanleitung abgelegt (`doc/Komponenten/Waermezaehler/Sharky775/Ultraschall Energiezaehler SHARKY 775 - Betriebsanleitung.pdf`, SW F04-004, 10/2019, 69 Seiten), dazu das Bildschirmfoto des Angebots.
+- **Lage von Term 18** (Nachtrag zu Schritt 2): 6. Klemme rechts vom CX5110 laut `HeatpumpSPS.tsproj`, die rechte der beiden EL1008.
+  In `doc/COP-Messung.md` 3.1 und im Klemmenplan (Version 1.3) ergänzt.

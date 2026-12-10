@@ -6,7 +6,9 @@ Live-COP und Perioden-COP der Wärmepumpe, berechnet in der SPS (CX5110), angeze
 - Manuals: `doc/Komponenten/Stromzaehler/`, `doc/Komponenten/Waermezaehler/Sharky775/`
 - Klemmenbelegung: `doc/Detaillierter-Klemmenplan.md` (Term 18 Kanal 2)
 
-**Stand:** Konzept und Verdrahtung sind festgelegt. SPS-Code (Schritte 3–5), HMI (6), InfluxDB (7) und Hardware (8) folgen nach dem Plan.
+**Stand (2026-12-10):** Konzept und Verdrahtung sind festgelegt.
+Der Wärmezähler ist bestellt: gebrauchter **Sharky 775, Art.-Nr. 3057150, Baujahr 2018** (Abschnitt 2.1).
+SPS-Code (Schritte 3–5), HMI (6), InfluxDB (7) und die übrige Hardware (8) folgen nach dem Plan.
 
 ---
 
@@ -15,7 +17,7 @@ Live-COP und Perioden-COP der Wärmepumpe, berechnet in der SPS (CX5110), angeze
 | Größe | Quelle | Weg zur SPS | Auflösung / Takt |
 |---|---|---|---|
 | Elektrische Energie und Leistung (P_el) | Stromzähler B+G E-Tech **DRT428DC-V3** (vorhanden) | S0-Impulsausgang → **EL1008 Term 18 Kanal 2** (EtherCAT) | 2000 Imp./kWh = 0,5 Wh je Impuls |
-| Wärmeenergie, Durchfluss, Temperaturen | Wärmezähler **Diehl Sharky 775** (neu, ersetzt PolluCom E) mit Modbus-RTU-Modul | RS485 → Gateway **Waveshare RS485 TO ETH (B)** → Ethernet, Modbus TCP → CX5110 (Lizenz TF6250 vorhanden) | Modul liest den Zähler max. alle 60 s (Batteriebetrieb) |
+| Wärmeenergie, Durchfluss, Temperaturen | Wärmezähler **Diehl Sharky 775** (3057150, gebraucht, Bj. 2018, ersetzt PolluCom E) mit Modbus-RTU-Modul | RS485 → Gateway **Waveshare RS485 TO ETH (B)** → Ethernet, Modbus TCP → CX5110 (Lizenz TF6250 vorhanden) | Modul liest den Zähler max. alle 60 s (D-Zelle) bzw. alle 3 min (A-Zelle) |
 | Live-Wärmeleistung (P_th) | Durchfluss vom Wärmezähler × ΔT der SPS-Fühler `temperatureFlow` / `temperatureReturn` | intern | jeder SPS-Zyklus |
 
 **Bilanzgrenze:** ganze Anlage. Der DRT428DC zählt Verdichter, Brunnenpumpe, Zwischenkreispumpe und Steuerung.
@@ -31,10 +33,10 @@ Es gibt keinen ERROR-Zustand und keine Abschaltung. `FB_StateMachine` bleibt unb
 ```
  Schaltschrank                                                    Einbauort Wärmezähler (Rücklauf)
  ┌───────────────────────────────────────────────────────┐        ┌──────────────────────────────────┐
- │                                                       │        │  Sharky 775 (Batterie, D-Zelle)  │
+ │                                                       │        │  Sharky 775 3057150 (Batterie)   │
  │  DRT428DC-V3 ── S0 (Kl. 20/21) ──► EL1008 Term 18 CH2 │        │   └ Modbus-RTU-Modul             │
- │                                        │ EtherCAT     │        │       Kl. 60/61 ◄── SELV-Netzteil │
- │                                        ▼              │        │                     12–24 V, ≤1 m │
+ │                                        │ EtherCAT     │        │      Kl. 60/61 ◄── SELV-Netzteil │
+ │                                        ▼              │        │                    12–24 V, ≤1 m │
  │                         CX5110  192.168.178.14        │        │       Kl. 90(+)/91(−) RS485      │
  │                           │ Ethernet                  │        └──────────────┬───────────────────┘
  │                           │ Modbus TCP, Port 502      │                       │
@@ -51,15 +53,66 @@ Es gibt keinen ERROR-Zustand und keine Abschaltung. `FB_StateMachine` bleibt unb
 
 ## 2. Stückliste (Schritt 8)
 
-**Vor der Bestellung prüfen:**
+### 2.1 Gekaufter Wärmezähler (bestellt 2026-12-10)
 
-- Passt der Sharky-Fühler (Pt500, direkt eintauchend, M10×1) in den vorhandenen Kugelhahn?
-- Gibt es 230 V am Einbauort für das Netzteil des Modbus-Moduls?
+Gebraucht über eBay bei einem gewerblichen Händler, 79,20 € inkl. MwSt.
+Bildschirmfoto des Angebots: `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_3057150.png`.
+
+| Typenschild | Wert |
+|---|---|
+| Typ / Art.-Nr. | SHARKY 775, **3057150** |
+| Seriennummer | 6 DME40 6398 4080 |
+| Baujahr / Konformität | Made in Germany 2018; CE **M18** 0102 (Metrologie-Jahr 2018, benannte Stelle 0102 = PTB); Baumuster DE-10-MI004-PTB013 |
+| Durchfluss | qp 2,5 m³/h, qs 5 m³/h, qi 0,025 m³/h, **DN20**, PS/PN 16 |
+| Temperatur | Θq 5…130 °C, Θ 1…180 °C, ΔΘ 3…175 K, **Pt500** |
+| Klassen | Genauigkeitsklasse 2, E2/M2, IP54 |
+| Anzeige | Energie in **MWh** mit 3 Nachkommastellen (Foto: 207,275 MWh) → Auflösung 1 kWh |
+
+**Warum dieser Zähler:** Zur Wahl stand auch ein Sharky 775 mit Art.-Nr. 3040222 (Baujahr 2013, noch „Hydrometer“-Beschriftung, 99 €).
+Der 3057150 ist 5 Jahre jünger, also mit mehr Batterie-Restlaufzeit.
+Bei ihm ist das Risiko geringer, dass das Modbus-Modul nicht erkannt wird; eine Mindest-Firmware nennt der Modbus-Userguide nicht.
+Außerdem ist er günstiger.
+Die Eichfrist (5 Jahre) ist abgelaufen. Das spielt keine Rolle, denn ±5 % reichen und eine Eichpflicht gibt es nicht.
+Die Diehl-Artikelnummer steht für eine komplette Konfiguration. Batterietyp und Fühlerbauform lassen sich daraus nicht ablesen.
+
+**Bei Lieferung prüfen:**
+
+| Punkt | Soll | Wenn nicht |
+|---|---|---|
+| Baulänge / Zählergewinde | **130 mm** zwischen den Dichtflächen, Gewinde **G1B** (≈ 33 mm außen, 11 Gänge/Zoll) | passt nicht (DN20/qp 2,5 gibt es auch mit 190 mm) → Rückgabe |
+| Batterie | Typ feststellen (A- oder D-Zelle); kein **E-9** (Batterie fast leer) | A-Zelle: neue D-Zelle einsetzen (laut Handbuch ist die Versorgung im Feld tauschbar) oder Update-Periode 1800 (Abschnitt 4) |
+| Einbauort | Schleife 3 zeigt **„Outlet“ bzw. „cold pipe“** (= Rücklauf) | im Fenster „Outlet/Inlet“ Taste > 6 s halten; insgesamt nur 8 Änderungen möglich, laut Handbuch vor dem Befüllen |
+| Temperaturfühler | Bis qp 2,5 sitzt ein Fühler im Zählergehäuse, bei Rücklauf-Einbau der Rücklauffühler (blau). Der freie Fühler (rot) kommt in die Fühlerstelle im Vorlauf: Bauform passend (Direktfühler M10×1 für Kugelhahn oder Tauchhülse), Kabellänge ausreichend | Fühler-/Adaptersatz besorgen |
+| Steckplätze | Belegung prüfen (Handbuch DE 6.2.1 „Anzeige der Steckplatzbelegung“); das Modbus-Modul braucht einen freien Steckplatz | vorhandenes Modul entfernen |
+| Display | **E-7** („kein sinnvolles Ultraschall-Empfangssignal, Luft in der Messstrecke“) ist bei leerem Zähler normal und muss nach Befüllen und Entlüften verschwinden | Entlüften; bleibt E-7 → Defekt |
+
+### 2.2 Einbaumaße – Austausch PolluCom E
+
+Am Messingkörper des alten PolluCom wurde ein Außengewinde von ca. 33 mm gemessen. Das ist **G1** (Nenn-Außendurchmesser 33,25 mm; G¾ = 26,4 mm, G1¼ = 41,9 mm).
+
+| | PolluCom E (alt) | Sharky 775 (neu) |
+|---|---|---|
+| qp | 2,5 m³/h | 2,5 m³/h |
+| Baulänge | 130 mm | 130 mm |
+| Zählergewinde | G1B | G1B |
+| Verschraubung (Rohranschluss) | R¾ | R¾ |
+| Druckverlust bei qp | 205 mbar | 100 mbar |
+| Druckverlust bei 1,85 m³/h (umgerechnet) | ≈ 110 mbar | ≈ 55 mbar |
+
+- **Gleiche Maße, also direkter Austausch:** Die vorhandenen Verschraubungen (Überwurfmutter G1, Einschraubteil R¾) weiterverwenden, wenn sie nicht korrodiert sind.
+  2 neue Flachdichtungen G1 einsetzen.
+- **Vorsicht bei der Größenbezeichnung:** Händler nennen diesen Zähler teils „¾ Zoll“ (nach dem Rohranschluss R¾), teils „1 Zoll“ (nach dem Zählergewinde G1).
+  Gemeint ist derselbe Zähler. Ein Zähler mit G¾B (DN15, 110 mm) passt **nicht**.
+- qp 2,5 ist die richtige Größe: Bei qp 1,5 lägen die ca. 1,85 m³/h Heizungsdurchfluss über dem Nenndurchfluss.
+
+### 2.3 Noch zu beschaffen
+
+Vor der Bestellung des Netzteils prüfen: Gibt es 230 V am Einbauort?
 
 | Pos | Menge | Komponente | Spezifikation / Hinweis |
 |---|---|---|---|
-| 1 | 1 | Wärmezähler Diehl **Sharky 775** | qp 2,5 m³/h, Baulänge 130 mm, Gewinde G1B, Einbau **Rücklauf**, Batterie **D-Zelle** (16 Jahre), Fühler Pt500 direkt eintauchend M10×1, Energieeinheit **kWh** |
-| 2 | 1 | Diehl **Modbus-RTU-Modul** für Sharky 775 | wird in einen der zwei Modulsteckplätze des Rechenwerks gesteckt |
+| 1 | 1 | ~~Wärmezähler Diehl Sharky 775~~ | **bestellt** 2026-12-10, siehe 2.1 |
+| 2 | 1 | Diehl **Modbus-RTU-Modul** für Sharky 775 | Diehl-Art.-Nr. **3071008** bzw. **3071093**. Beide Nummern sind im Handel, die passende beim Händler bestätigen lassen. Gefunden u. a. bei Comptoir des Pros (FR, 3071008, 156,96 € netto, 3–4 Wochen) und Sofinther/Hellopro (FR, 3071093, Preis auf Anfrage). Das Modul kommt in einen der zwei Steckplätze des Rechenwerks |
 | 3 | 1 | SELV-Netzteil für das Modul | 12–24 V AC/DC, ≥ 0,5 W (Modul max. 500 mW), am Einbauort, Leitung zum Modul **≤ 1 m** |
 | 4 | 1 | Sicherung 100 mA mit Halter | zwischen Netzteil und Modul (Empfehlung Diehl) |
 | 5 | 1 | Gateway **Waveshare RS485 TO ETH (B)** | Hutschiene 35 mm, Versorgung laut Wiki 9–24 V DC, Modus „Modbus TCP<-->RTU“ |
@@ -67,6 +120,25 @@ Es gibt keinen ERROR-Zustand und keine Abschaltung. `FB_StateMachine` bleibt unb
 | 7 | 2 | Widerstand **120 Ω, ¼ W** | Busabschluss an beiden Enden |
 | 8 | 1 | Patchkabel RJ45 | Gateway → Netzwerk-Switch |
 | 9 | ca. 2 m | Litze **0,5 mm²** (z. B. H05V-K) + Aderendhülsen 0,5 mm² | S0-Verdrahtung im Schaltschrank, + 24-V-Zuleitung Gateway |
+| 10 | 2 | Flachdichtung G1 | Zählerverschraubung; alte Dichtung zum Vergleich mitnehmen |
+| 11 | (1) | Lithium-Batterie **D-Zelle 3,6 V** für Sharky 775 (Ersatzbatterie mit Stecker) | nur falls eine A-Zelle eingebaut ist oder E-9 erscheint |
+
+### 2.4 Bestellangaben für ein Neugerät (Referenz)
+
+Eine allgemeingültige Bestellnummer gibt es nicht. Diehl verkauft nicht an Endkunden.
+Diehl Metering Deutschland (Ansbach, metering-germany-info@diehl.com, Tel. +49 981 1806-0) vermittelt Fachhändler.
+Dafür diese Angaben schicken:
+
+```
+Diehl SHARKY 775 Ultraschall-Kompaktwärmezähler, MID, Anwendung Wärme
+- qp 2,5 m³/h, DN20, Baulänge 130 mm, Zählergewinde G1B, Messing, PN16
+- mit Verschraubungen R¾ (oder ohne, wenn die vorhandenen weiter genutzt werden)
+- Einbauort Rücklauf, Energieeinheit kWh
+- Batterie D-Zelle 3,6 V (bis 16 Jahre)
+- Temperaturfühler Pt500, Direktfühler M10×1 für Kugelhahn, Kabellänge 1,9 m (Alternativen 2,9 / 4,9 / 9,9 m)
+- ohne integriertes Funkmodul
+- dazu 1× Modbus-RTU-Modul (Diehl-Art.-Nr. 3071008 bzw. 3071093)
+```
 
 ---
 
@@ -142,8 +214,46 @@ Eine eigene 0-V-Leitung zum Zähler ist **nicht** nötig.
 | S0-1 | +24-V-Verteilung (DR-4524, gleicher Abgriff wie die übrigen DI-Kontakte) | DRT428DC **Kl. 20 (S0+)** | 0,5 mm², Aderendhülse, Farbe wie vorhandene +24-V-Verdrahtung | Polung beachten |
 | S0-2 | DRT428DC **Kl. 21 (S0−)** | EL1008 **Term 18, Klemmstelle 5 (Eingang 2)** | 0,5 mm², Aderendhülse, Signalader beschriften „S0 Stromz.“ | – |
 
+#### Lage von Term 18 und Klemmstelle 5
+
+Die Reihenfolge der Klemmen steht in `HeatpumpSPS.tsproj` (Scan-Reihenfolge = Lage auf der Hutschiene). Von links, direkt rechts vom CX5110:
+
+```
+CX5110 │EL3152│EL2004│EL3204│EL3102│EL1008│EL1008│EL3204│EL2622│EL2622│EL3204│EL9011
+       │Term 2│Term 3│Term 4│Term 5│Term 6│Term18│Term 7│Term 9│Term 8│Term19│Endklemme
+         1.     2.     3.     4.     5.     6.     7.     8.     9.     10.
+```
+
+- **Term 18 ist die 6. Klemme, die rechte der beiden EL1008.** Die Nummer „Term 18“ ist nur ein Name; die Klemme wurde später zwischen Term 6 und Term 7 eingefügt.
+- Erkennungsmerkmal: An Term 18 steckt bisher nur **eine** Ader (Klemmstelle 1, Durchflusswächter Zwischenkreis). Term 6 links daneben ist voll belegt.
+- Passive Klemmen (z. B. eine Potenzialeinspeisung) stehen nicht in der Konfiguration und würden die Zählung verschieben. Das Erkennungsmerkmal gilt trotzdem.
+
+```
+      Term 18 (EL1008), Vorderseite
+     ┌───────────────────────┐
+     │   Run ●               │
+     │    1 ●     ● 2   ◄────┼── LED Eingang 2 (blinkt mit dem S0-Impuls)
+     │    3 ●     ● 4        │
+     │    5 ●     ● 6        │
+     │    7 ●     ● 8        │
+     ├───────────┬───────────┤
+     │   [ 1 ]   │   [ 5 ]   │ ◄── Klemmstelle 5 = Eingang 2 → Ader S0-2 (von Zähler Kl. 21)
+     │ Eingang 1 │ Eingang 2 │     (links: vorhandene Ader Durchflusswächter ZK)
+     ├───────────┼───────────┤
+     │   [ 2 ]   │   [ 6 ]   │
+     │ Eingang 3 │ Eingang 4 │
+     ├───────────┼───────────┤
+     │   [ 3 ]   │   [ 7 ]   │
+     │ Eingang 5 │ Eingang 6 │
+     ├───────────┼───────────┤
+     │   [ 4 ]   │   [ 8 ]   │
+     │ Eingang 7 │ Eingang 8 │
+     └───────────┴───────────┘
+```
+
 Die EL1008-Belegung laut Beckhoff: Klemmstellen 1–4 = Eingänge 1, 3, 5, 7 (linke Reihe), Klemmstellen 5–8 = Eingänge 2, 4, 6, 8 (rechte Reihe).
 **Eingang 2 = Klemmstelle 5, rechte Reihe oben.** Vor dem Anschließen mit dem Aufdruck der Klemme abgleichen.
+Die Klemmstellen sind Federklemmen: mit einem kleinen Schlitzschraubendreher den Federkontakt in der eckigen Öffnung aufdrücken, Ader in die runde Öffnung stecken, Schraubendreher herausziehen, Zugprobe.
 
 #### Arbeitsschritte
 
@@ -189,8 +299,8 @@ Die Kabel führt man durch die Kabelschutztüllen unten in das Gehäuse.
 - 100-mA-Sicherung zwischen Netzteil und Modul.
 - **Nie** Versorgung an 90/91 anschließen.
 - Das Modul ist galvanisch getrennt (Versorgung und RS485).
-- Der Zähler selbst läuft weiter auf seiner D-Zelle. Das Modul liest ihn deshalb **höchstens alle 60 s** aus.
-  Ist die Update-Periode kürzer, kommt Fehler E-5.
+- Der Zähler selbst läuft weiter auf seiner Batterie. Laut Handbuch darf er bei **D-Zelle höchstens jede Minute**, bei **A-Zelle höchstens alle 3 Minuten** ausgelesen werden.
+  Wird öfter gelesen, kommt Fehler E-5. Die Update-Periode des Moduls entsprechend einstellen (Abschnitt 4).
 
 **Erstinbetriebnahme bei offenem Gehäuse** (Diehl, Kap. 5.4):
 
@@ -250,7 +360,7 @@ Quelle: `SHARKY_775_Modbus_RTU_Modul_Userguide_EN.pdf` (12/2023), Kap. 6.2–6.6
 
 | Größe | Adresse | Register | Einheit prüfen: Unit-Code-Adresse → erwarteter Code | SPS-Ziel (Schritt 4) |
 |---|---|---|---|---|
-| Wärmeenergie | **8** | 30009 | 7 → **3 (kWh)** | `pd.energy.energyThermalTotal` |
+| Wärmeenergie | **8** | 30009 | 7 → **4 (MWh)** beim Zähler 3057150 (3 = kWh) | `pd.energy.energyThermalTotal` |
 | Volumen | 18 | 30019 | 17 → 20 (m³) | – (Diagnose) |
 | Leistung | **28** | 30029 | 27 → **34 (kW)** | `pd.energy.meterPower` |
 | Durchfluss | **38** | 30039 | 37 → **27 (m³/h)** | `pd.energy.flowRate` |
@@ -263,7 +373,8 @@ Die SPS liest pro Abfrage **Adresse 0, 64 Register** (deckt alle Messwerte ab) u
 
 Diehl weist darauf hin: Die Floats rechnet das Modul aus den Festkomma-Werten (Int32 + Koeffizient, z. B. Energie an Adresse 0/2) und sie können leicht vom Display abweichen.
 Für ±5 % sind die Floats ausreichend.
-Bei der Inbetriebnahme die **Einheiten-Codes** prüfen: Je nach Zählerkonfiguration kann die Energie auch in MWh oder GJ kommen.
+Bei der Inbetriebnahme die **Einheiten-Codes** prüfen. Der gekaufte Zähler 3057150 zeigt die Energie in **MWh** an.
+Die SPS muss deshalb nach dem Einheiten-Code umrechnen (4 = MWh → × 1000 auf kWh). Andere Zähler können auch kWh oder GJ liefern.
 Den Koeffizienten (Adresse 2) ebenfalls prüfen, er ist die Auflösung der Energie (siehe Abschnitt 6, Genauigkeit).
 
 ### Fehlercodes (Adresse 164)
@@ -288,7 +399,7 @@ Den Koeffizienten (Adresse 2) ebenfalls prüfen, er ist die Auflösung der Energ
 | Adresse | Register | Inhalt | Default | Soll |
 |---|---|---|---|---|
 | 1000 | 41001 | Slave-ID `0xHHLL`: HH = 1 automatisch aus Seriennummer, HH = 0 statisch; LL = ID 1–247 | 0x0101 | **0x0001** (statisch, ID 1) |
-| 1001 | 41002 | Update-Periode in 0,1 s | 600 (= 60 s) | **600** (bei D-Zelle nicht kleiner) |
+| 1001 | 41002 | Update-Periode in 0,1 s | 600 (= 60 s) | **600** bei D-Zelle, **1800** bei A-Zelle (nicht kleiner) |
 | 1002 | 41003 | Baudrate (UInt32, 2 Register) | 9600 | 9600 |
 | 1005 | 41006 | Parität (ASCII: 'N' = 78, 'E' = 69, 'O' = 79) | 'N' | 'N' |
 | 1006 | 41007 | Stoppbits | 1 | 1 |
@@ -313,7 +424,10 @@ mbpoll -m tcp -a 26 -r 9 -c 1 -t 3:float -B -1 192.168.178.15
 # Slave-ID statisch auf 1 setzen (Holding-Adresse 1000 = Register 1001, Wert 0x0001)
 mbpoll -m tcp -a 26 -r 1001 -t 4 192.168.178.15 1
 
-# Kontrolle mit neuer ID: Slave-ID (0x0001) und Update-Periode (600)
+# nur bei A-Zelle: Update-Periode auf 180 s (Holding-Adresse 1001 = Register 1002, Wert 1800)
+mbpoll -m tcp -a 1 -r 1002 -t 4 192.168.178.15 1800
+
+# Kontrolle mit neuer ID: Slave-ID (0x0001) und Update-Periode (600 bzw. 1800)
 mbpoll -m tcp -a 1 -r 1001 -c 2 -t 4 -1 192.168.178.15
 ```
 
@@ -387,7 +501,7 @@ copLive   = P_th / P_el
 ```
 
 - 1,15 kWh/(m³·K) = ρ·c_p/3600 von Wasser bei ca. 40 °C (992 kg/m³ × 4,18 kJ/(kg·K)).
-- `flowRate` kommt vom Wärmezähler (Aktualisierung alle 60 s). Der Durchfluss ist bei fester Pumpendrehzahl nahezu konstant.
+- `flowRate` kommt vom Wärmezähler (Aktualisierung alle 60 s bei D-Zelle, alle 3 min bei A-Zelle). Der Durchfluss ist bei fester Pumpendrehzahl nahezu konstant.
   ΔT kommt von den SPS-Fühlern (Term 4 Kanal 3/4) in jedem Zyklus.
 - **Gültig** (`copLiveValid`) nur, wenn alle drei Bedingungen erfüllt sind:
   - Verdichter läuft seit ≥ `copSettlingSec`
@@ -418,7 +532,8 @@ copLive   = P_th / P_el
 ### Genauigkeit
 
 - **S0:** 0,5 Wh je Impuls, Zähler Klasse 1. Vernachlässigbar.
-- **Wärmeenergie:** Die Auflösung des Energieregisters steht im Koeffizienten (Adresse 2). Bei 1 kWh Auflösung ist der Zyklus-COP kurzer Zyklen grob (±1 kWh auf 10–20 kWh).
+- **Wärmeenergie:** Die Auflösung des Energieregisters steht im Koeffizienten (Adresse 2). Der Zähler 3057150 zeigt MWh mit 3 Nachkommastellen, also **1 kWh Auflösung**.
+  Damit ist der Zyklus-COP kurzer Zyklen grob (±1 kWh auf 10–20 kWh).
   Deshalb gilt die 5-kWh-Schwelle für die Kalibrierung. Tages-, Monats- und Jahres-COP sind davon kaum betroffen.
 
 ### Fehlerbehandlung
@@ -441,17 +556,19 @@ copLive   = P_th / P_el
 | 2 | XAE: Build fehlerfrei, `pd.sensor.s0PulseElectricMeter` ↔ Term 18 Channel 2 verknüpft, aktiviert | – |
 | 3 | Zählerstand abgleichen (`electricMeterSetReading`), nach 24 h vergleichen | SPS-Zählerstand = Display (≤ 0,01 kWh Abweichung) |
 | 4 | P_el im RUNNING | 2–3,3 kW, vergleichbar mit der kW-Anzeige des DRT428DC |
-| 5 | Modul-Erstinbetriebnahme (Abschnitt 3.2) | LED-Reaktionen wie beschrieben |
-| 6 | Gateway konfiguriert (Abschnitt 5.2), `ping 192.168.178.15` | Antwort |
-| 7 | Slave-ID statisch 1, Update-Periode 600 (Abschnitt 5.1) | Register 1001 = 0x0001, 1002 = 600 |
-| 8 | Messwerte vom PC lesen: `mbpoll -m tcp -a 1 -r 1 -c 32 -t 3:float -B -1 192.168.178.15` (bzw. `modpoll … -f`) | Werte an Register 9, 29, 39, 47, 55 = Sharky-Display (Energie, Leistung, Durchfluss, T-VL, T-RL) |
-| 9 | Einheiten-Codes (Register 8, 28, 38) und Fehlercode (Register 165) | 3 (kWh), 34 (kW), 27 (m³/h); Fehlercode 0 |
-| 10 | SPS-Werte `pd.energy.*` vs. Sharky-Display | Energie, Durchfluss, Temperaturen stimmen |
-| 11 | Live-P_th vs. Register „Leistung“ | gleiche Größenordnung; k wandert nach einigen Zyklen gegen den Endwert |
-| 12 | COP im RUNNING | 3,3–5,4 |
-| 13 | Fehlerfall: Gateway abziehen | nach 180 s `meterOk` FALSE, Log-Eintrag, COP „–“, Zustandsmaschine läuft normal weiter |
-| 14 | Tageswechsel | `copToday` beginnt neu |
-| 15 | HMI-Kachel und Grafana | zeigen die Werte |
+| 5 | Wärmezähler bei Lieferung prüfen (Abschnitt 2.1) | 130 mm / G1B, Batterietyp bekannt, kein E-9, Einbauort Rücklauf, Fühler passend, Steckplatz frei |
+| 6 | Wärmezähler eingebaut, befüllt, entlüftet | kein E-7, Durchfluss im Display ≈ 1,85 m³/h im RUNNING |
+| 7 | Modul-Erstinbetriebnahme (Abschnitt 3.2) | LED-Reaktionen wie beschrieben |
+| 8 | Gateway konfiguriert (Abschnitt 5.2), `ping 192.168.178.15` | Antwort |
+| 9 | Slave-ID statisch 1, Update-Periode (Abschnitt 5.1) | Register 1001 = 0x0001, 1002 = 600 (D-Zelle) bzw. 1800 (A-Zelle) |
+| 10 | Messwerte vom PC lesen: `mbpoll -m tcp -a 1 -r 1 -c 32 -t 3:float -B -1 192.168.178.15` (bzw. `modpoll … -f`) | Werte an Register 9, 29, 39, 47, 55 = Sharky-Display (Energie, Leistung, Durchfluss, T-VL, T-RL) |
+| 11 | Einheiten-Codes (Register 8, 28, 38) und Fehlercode (Register 165) | 4 (MWh) beim Zähler 3057150, 34 (kW), 27 (m³/h); Fehlercode 0 |
+| 12 | SPS-Werte `pd.energy.*` vs. Sharky-Display | Energie (in kWh umgerechnet), Durchfluss, Temperaturen stimmen |
+| 13 | Live-P_th vs. Register „Leistung“ | gleiche Größenordnung; k wandert nach einigen Zyklen gegen den Endwert |
+| 14 | COP im RUNNING | 3,3–5,4 |
+| 15 | Fehlerfall: Gateway abziehen | nach 180 s `meterOk` FALSE, Log-Eintrag, COP „–“, Zustandsmaschine läuft normal weiter |
+| 16 | Tageswechsel | `copToday` beginnt neu |
+| 17 | HMI-Kachel und Grafana | zeigen die Werte |
 
 ---
 
@@ -461,5 +578,10 @@ copLive   = P_th / P_el
 - `doc/Komponenten/Stromzaehler/B+G_E-Tech_DRT428DC-MID_Anleitung.pdf`: gleiches Anschlussschema, max. Kabellänge 20 m
 - `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_Modbus_RTU_Modul_Userguide_EN.pdf`: Klemmen 60/61, 90/91, Abschluss, Register, Fehlercodes
 - `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_Installation_and_User_Guide_EN.pdf`: Messraten (D-Zelle: Durchfluss 1 s, Temperatur 4 s)
+- `doc/Komponenten/Waermezaehler/Sharky775/Ultraschall Energiezaehler SHARKY 775 - Betriebsanleitung.pdf` (DE, SW F04-004, 10/2019): Versorgung A-/D-Zelle/Netzteil im Feld tauschbar, Auslesehäufigkeit (A-Zelle alle 3 min, D-Zelle jede Minute), Vorlauf/Rücklauf-Einstellung (Schleife 3, max. 8 Änderungen), Fühler im Durchflusssensor bis qp 2,5, Fehlercodes (E-7, E-9)
+- `doc/Komponenten/Waermezaehler/Sharky775/SHARKY_775_3057150.png`: Typenschild des gekauften Zählers (eBay-Angebot)
+- Diehl-Datenblatt SHARKY 775 (DE, 11/2020, Kopie bei ead-heizkostenabrechnung.de): qp 2,5 / DN20 / 130 mm, G1B, Verschraubung R¾, Δp 100 mbar, Fühlerkabel Pt500 1,9 / 2,9 / 4,9 / 9,9 m
+- `doc/Komponenten/Waermezaehler/PolluCom_E-S_Technisches_Datenblatt.pdf`: PolluCom qp 2,5 = 130 mm, G1B, Δp 205 mbar
+- Modbus-Modul-Artikelnummern: Comptoir des Pros (3071008), Sofinther und Hellopro (3071093)
 - Beckhoff EL1008 (beckhoff.com/EL1008, Infosys-Anschlussbelegung): 1-Leiter, Typ 1/3, „1“ 11–30 V, 3 mA, Filter 3 ms, Klemmstelle 5 = Eingang 2
 - Waveshare-Wiki „RS485 TO ETH (B)“: 9–24 V DC, Hutschiene, Default-IP 192.168.1.200, Modus „Modbus TCP<-->RTU“ (Port 502), Speicher-Modus

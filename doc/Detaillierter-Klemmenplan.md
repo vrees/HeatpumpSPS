@@ -519,6 +519,7 @@ Waveshare RS485 TO ETH (B), 192.168.178.15:502, angebunden. Siehe `doc/COP-Messu
 | Parameter        | Wert                                                                                         |
 |------------------|----------------------------------------------------------------------------------------------|
 | **Klemme**       | Term 18 (EL1008) - Channel 2 = **Klemmstelle 5** (rechte Reihe oben)                         |
+| **Lage**         | Term 18 = 6. Klemme rechts vom CX5110, die rechte der beiden EL1008 (bisher nur Klemmstelle 1 belegt) |
 | **Signal-Name**  | `s0PulseElectricMeter`                                                                       |
 | **Variable**     | `pd.sensor.s0PulseElectricMeter` (AT %I*)                                                    |
 | **Typ**          | Eingang, Digital (24V DC), Impulseingang                                                     |
@@ -777,3 +778,4 @@ pressureDifferenceEvaporator [mbar] = (rawValue / 32767) * 200
 | 1.0     | 2025-01-24 | Claude Code | Initiale Dokumentation erstellt                                      |
 | 1.1     | 2026-03-06 | Claude Code | Term 8 EL2622 (Zwischenkreispumpe), Term 18 EL1008 (Zwischenkreis-Durchfluss), Term 19 EL3204 (Quellwasser-Temperaturen) hinzugefügt; incidentFlow → incidentWaterFlow umbenannt |
 | 1.2     | 2026-12-09 | Claude Code | Term 18 EL1008 Kanal 2: S0-Impuls Stromzähler DRT428DC-V3 (`s0PulseElectricMeter`, Kl. 20/21) für die COP-Messung; DI 9 → 10; Hinweis Wärmezähler per Modbus TCP |
+| 1.3     | 2026-12-10 | Claude Code | Lage von Term 18 auf der Hutschiene ergänzt (6. Klemme, laut `HeatpumpSPS.tsproj`) |
