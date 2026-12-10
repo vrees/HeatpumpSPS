@@ -1,10 +1,11 @@
 # UMSETZUNGSPLAN – COP-Messung online in SPS, HMI und InfluxDB
 
 Branches (in jedem betroffenen Repo: `HeatpumpSPS`, `../HeatpumpHMI`, `../HeatpumpInfluxDb`):
-- **Phase A (Strommessung):** `feature/cop-messung`, nach Schritt 3d Merge nach `master`
+- **Phase A (Strommessung):** `feature/cop-messung`. Abweichend vom Plan sind `HeatpumpSPS` und `../HeatpumpHMI` schon am 2026-12-10 vor der Inbetriebnahme nach `master` gemergt und die Branches gelöscht (Auftrag Nutzer); weitere Phase-A-Arbeiten dort direkt auf `master`.
+  `../HeatpumpInfluxDb`: Schritt 3c auf `feature/cop-messung`, Merge nach `master`, sobald `LeistungElektrisch` in InfluxDB ankommt
 - **Phase B (COP):** `feature/cop-waermezaehler`, neu von `master`, erst nach Entscheidungspunkt E
 
-Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vorgezogen, Grilling Q18–Q31; Zählerstand-Abgleich wieder entfernt)
+Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vorgezogen, Grilling Q18–Q31; Zählerstand-Abgleich wieder entfernt, SPS/HMI nach `master` gemergt, 3c umgesetzt)
 
 ## Status
 
@@ -14,8 +15,8 @@ Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vor
 | – | 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☑ erledigt 2026-12-09 |
 | A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10, Build unter Windows verifiziert, vom Nutzer verknüpft, aktiviert und online geprüft 2026-12-10 |
 | A | 3b | HMI: Strom-Kachel (nur P_el) | HMI | 3a | ☑ erledigt 2026-12-10, Zählerstand und Settings-Abgleich wieder entfernt 2026-12-10 (Prüfung im Designer + Veröffentlichen durch Nutzer offen) |
-| A | 3c | InfluxDB: P_el | InfluxDb (+ SPS-Doku) | 3a | ☐ offen |
-| A | 3d | Inbetriebnahme Strom (Nutzer) + Merge nach `master` | alle | 3a–3c | ☐ offen |
+| A | 3c | InfluxDB: P_el | InfluxDb | 3a | ☑ Code erledigt 2026-12-10 (Bauen auf dem Pi + Neustart durch Nutzer offen) |
+| A | 3d | Inbetriebnahme Strom (Nutzer) + Merge nach `master` | alle | 3a–3c | ◐ SPS und HMI gemergt 2026-12-10; Inbetriebnahme und Merge InfluxDb offen |
 | – | E | Entscheidungspunkt: Modbus-Modul beschaffbar? | – | – | ☐ offen |
 | B | 4 | SPS: Wärmezähler per Modbus TCP | SPS | 3d, E = ja | ⏸ zurückgestellt |
 | B | 5 | SPS: COP-Rechnung + Perioden | SPS | 4 | ⏸ zurückgestellt |
@@ -71,15 +72,15 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
 |---|---|---|
 | Q18 | Umfang Phase A | Strommessung live = **SPS + HMI + InfluxDB/Grafana** |
 | Q19 | Strukturen | Phase A legt nur die Strom-Felder an. Wärmezähler-/COP-Felder und deren Config-Parameter ergänzen die Schritte 4/5 |
-| Q20 | Persistenz | Getrennt: `GVL.electricMeterPersistent : ST_ElectricMeterPersistent` (Impulszähler, Offset) in 3a. COP bekommt in Schritt 5 eine eigene Struktur `GVL.copPersistent : ST_CopPersistent` (ersetzt das ursprünglich geplante `energyPersistent`). Grund: Eine Strukturänderung kann beim Download die persistenten Werte der geänderten Struktur verwerfen, dann wären Impulszähler und Offset weg |
-| Q21 | Perioden | Phase A liefert nur P_el und Zählerstand. Tages- und Monatsverbrauch kommen aus Grafana (Zählerstand-Differenz). SPS-Perioden (el. und th.) entstehen einmalig in Schritt 5 |
+| Q20 | Persistenz | Getrennt: `GVL.electricMeterPersistent : ST_ElectricMeterPersistent` (Impulszähler; der Offset ist seit 2026-12-10 entfernt) in 3a. COP bekommt in Schritt 5 eine eigene Struktur `GVL.copPersistent : ST_CopPersistent` (ersetzt das ursprünglich geplante `energyPersistent`). Grund: Eine Strukturänderung kann beim Download die persistenten Werte der geänderten Struktur verwerfen, dann wären Impulszähler und Offset weg |
+| Q21 | Perioden | Phase A liefert nur P_el (Zählerstand seit 2026-12-10 entfernt). Tages- und Monatsverbrauch kann Grafana aus `LeistungElektrisch` integrieren (Flux `integral(unit: 1h)` auf kW → kWh). SPS-Perioden (el. und th.) entstehen einmalig in Schritt 5 |
 | Q22 | FB_Energy | Schon in 3a, vorerst nur mit `FB_ElectricMeter`. MAIN: `fbEnergy(pd := pd);` nach `fbProcessdata`. Spätere Schritte ergänzen nur Aufrufe in `FB_Energy` |
-| Q23 | Branch | Nach verifizierter Phase A Merge `feature/cop-messung` → `master` in allen 3 Repos. Phase B auf neuem Branch `feature/cop-waermezaehler` von `master` |
+| Q23 | Branch | Nach verifizierter Phase A Merge `feature/cop-messung` → `master` in allen 3 Repos (SPS und HMI vorzeitig gemergt 2026-12-10, siehe oben). Phase B auf neuem Branch `feature/cop-waermezaehler` von `master` |
 | Q24 | Ohne Modbus-Modul | Nur Entscheidungspunkt E. Bei „nein“ neue Grilling-Session zu Alternativen; jetzt keine Ersatzplanung |
-| Q25 | Home Assistant | P_el/Zählerstand in HA (z. B. ADS-Sensor fürs Energie-Dashboard) ist nicht Teil des Plans; später ohne SPS-Änderung möglich |
+| Q25 | Home Assistant | P_el in HA (z. B. ADS-Sensor fürs Energie-Dashboard) ist nicht Teil des Plans; später ohne SPS-Änderung möglich |
 | Q26 | Gliederung | Phase A = 3a–3d, dann Entscheidungspunkt E, Phase B = 4–8. Die Nummern bleiben wegen der Querverweise in `doc/COP-Messung.md` |
-| Q27 | HMI-Kachel | Dashboard unten links (x ≈ 10–690, y ≈ 485–580): „Leistung el.“ `{0\|.2f} kW`, „Stromzähler“ `{0\|.1f} kWh`, Stil wie die vorhandenen Textblöcke. Rechts daneben bleibt Platz für die COP-Kachel |
-| Q28 | HMI-Settings | Nur `electricMeterSetReading` (**LREAL**, kWh, 2 Nachkommastellen, min 0, TwoWay), linke Spalte ab y ≈ 506, Abschnitt „Stromzähler“. `s0PulsesPerKWh` kommt nicht ins HMI (Gerätekonstante, Änderung nur über XAE) |
+| Q27 | HMI-Kachel | Dashboard unten links (x ≈ 10–690, y ≈ 485–580): „Leistung el.“ `{0\|.2f} kW`, „Stromzähler“ `{0\|.1f} kWh` (2026-12-10 wieder entfernt), Stil wie die vorhandenen Textblöcke. Rechts daneben bleibt Platz für die COP-Kachel |
+| Q28 | HMI-Settings | (2026-12-10 wieder entfernt) Nur `electricMeterSetReading` (**LREAL**, kWh, 2 Nachkommastellen, min 0, TwoWay), linke Spalte ab y ≈ 506, Abschnitt „Stromzähler“. `s0PulsesPerKWh` kommt nicht ins HMI (Gerätekonstante, Änderung nur über XAE) |
 | Q29 | InfluxDB | `LeistungElektrisch` (float) und `EnergieElektrisch` (neuer Typ `double`). Flux-Beispiel Tages-/Monatsverbrauch in `doc/Grfana-queries.txt` |
 | Q30 | Doku | Plan, `doc/COP-Messung.md`, `CLAUDE.md` sofort angepasst, committet und gepusht |
 | Q31 | HMI-Bugfix | Fehlendes `\|BindingMode=TwoWay` bei `pressureLowMin` in `Settings.content` gleich mit behoben (siehe Umsetzungsnotizen) |
@@ -124,16 +125,16 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
 - `DUTs/ST_Sensor.TcDUT`: `s0PulseElectricMeter AT %I* : BOOL;`
 - Neu `DUTs/ST_Energy.TcDUT`, als `energy : ST_Energy` in `ST_ProcessData`. In Phase A nur:
   - `powerElectric : REAL` (kW)
-  - `energyElectricTotal : LREAL` (kWh)
+  - ~~`energyElectricTotal : LREAL` (kWh)~~ (2026-12-10 entfernt)
 - Neu `DUTs/ST_ElectricMeterPersistent.TcDUT`, im bestehenden `VAR_GLOBAL PERSISTENT`-Block von `GVL` als `electricMeterPersistent : ST_ElectricMeterPersistent;`:
   - `pulseCount : ULINT` (S0-Impulse seit Inbetriebnahme)
-  - `offsetKWh : LREAL` (Abgleich auf den Display-Zählerstand)
+  - ~~`offsetKWh : LREAL`~~ (2026-12-10 entfernt)
 - `DUTs/ST_ConfigValues.TcDUT` ergänzen (mit Defaults und Kommentar wie die vorhandenen Einträge):
   - `s0PulsesPerKWh : UINT := 2000;`
-  - `electricMeterSetReading : LREAL := 0;` → Wert > 0: Offset so setzen, dass `energyElectricTotal` = Eingabe, `LogMessage(INFO, …)`, danach wieder 0
+  - ~~`electricMeterSetReading : LREAL := 0;`~~ (2026-12-10 entfernt) → Wert > 0: Offset so setzen, dass `energyElectricTotal` = Eingabe, `LogMessage(INFO, …)`, danach wieder 0
 - Neu `POUs/energy/FB_ElectricMeter.TcPOU`:
   - R_TRIG auf `pd.sensor.s0PulseElectricMeter`, `pulseCount` hochzählen
-  - `energyElectricTotal = offsetKWh + pulseCount / s0PulsesPerKWh`
+  - ~~`energyElectricTotal = offsetKWh + pulseCount / s0PulsesPerKWh`~~ (2026-12-10 entfernt)
   - P_el aus dem Impulsabstand, gleitend über ≈ 30 s; P_el → 0, wenn > 60 s kein Impuls
   - Schutz gegen `s0PulsesPerKWh = 0` (keine Division, Wert unverändert lassen)
 - Neu `POUs/energy/FB_Energy.TcPOU`: ruft vorerst nur `FB_ElectricMeter` (`pd` als VAR_IN_OUT wie bei `FB_Processdata`).
@@ -146,18 +147,18 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
 
 - `Contents/Dashboard.content`: Strom-Kachel unten links (Q27):
   - Label „Leistung el.“ + Wert `%f%FormatString('{0|.2f} kW',%s%PLC1.MAIN.pd.energy.powerElectric%/s%)%/f%`
-  - Label „Stromzähler“ + Wert `%f%FormatString('{0|.1f} kWh',%s%PLC1.MAIN.pd.energy.energyElectricTotal%/s%)%/f%`
+  - ~~Label „Stromzähler“ + Wert `energyElectricTotal`~~ (2026-12-10 entfernt)
   - Stil, Größen und Tooltips wie die vorhandenen Textblöcke. Rechts daneben Platz für die COP-Kachel aus Schritt 6 lassen.
-- `Contents/Settings.content`: Abschnitt „Stromzähler“ in der linken Spalte ab y ≈ 506 mit `electricMeterSetReading` (TcHmiNumericInput, 2 Nachkommastellen, min 0, Einheit kWh, TwoWay; Tooltip: „Zählerstand vom Display eintragen, die SPS gleicht ab und setzt das Feld auf 0“).
+- ~~`Contents/Settings.content`: Abschnitt „Stromzähler“~~ (2026-12-10 entfernt): linke Spalte ab y ≈ 506 mit `electricMeterSetReading` (TcHmiNumericInput, 2 Nachkommastellen, min 0, Einheit kWh, TwoWay; Tooltip: „Zählerstand vom Display eintragen, die SPS gleicht ab und setzt das Feld auf 0“).
 
 **Fertig wenn:** Nutzer hat das HMI in XAE veröffentlicht und unter http://192.168.178.14:1010/ geprüft.
 
-### Schritt 3c – InfluxDB-Brücke (`../HeatpumpInfluxDb`, Branch `feature/cop-messung` neu von `master`)
+### Schritt 3c – InfluxDB-Brücke (`../HeatpumpInfluxDb`, Branch `feature/cop-messung`)
 
-- `initVars()`: `LeistungElektrisch` → `MAIN.pd.energy.powerElectric` (`"float"`).
+- `initVars()`: `LeistungElektrisch` → `MAIN.pd.energy.powerElectric` (`"float"`, REAL in kW). Der vorhandene Typ `"float"` reicht, `readVariables()` bleibt unverändert.
   `EnergieElektrisch` entfällt: `energyElectricTotal` wurde am 2026-12-10 entfernt (siehe Umsetzungsnotizen „Zählerstand-Abgleich entfernt“).
 
-**Fertig wenn:** Nutzer hat auf dem Pi gebaut (`ninja -C build`), `sudo systemctl restart heatpump`, neue Felder in `journalctl -u heatpump -f` sichtbar.
+**Fertig wenn:** Nutzer hat auf dem Pi gebaut (`ninja -C build`), `sudo systemctl restart heatpump`, `LeistungElektrisch` in `journalctl -u heatpump -f` sichtbar.
 
 ### Schritt 3d – Inbetriebnahme Strom (Nutzer) + Merge
 
@@ -166,7 +167,7 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
   2. XAE: bauen, verknüpfen, aktivieren (aus 3a).
   3. HMI veröffentlichen (3b), Brücke auf dem Pi deployen (3c).
   4. `pulseCount` mit dem Display-Zählerstand über 24 h vergleichen (Checkliste `doc/COP-Messung.md` 7, Punkte 1–4).
-- Danach Claude auf Auftrag: `feature/cop-messung` nach `master` mergen, in allen 3 Repos; Push nur, wenn ausdrücklich beauftragt. Status-Tabelle pflegen.
+- Danach Claude auf Auftrag: `feature/cop-messung` in `../HeatpumpInfluxDb` nach `master` mergen (SPS und HMI sind schon gemergt); Push nur, wenn ausdrücklich beauftragt. Status-Tabelle pflegen.
 
 **Fertig wenn:** Verifikation Phase A erfüllt und gemergt.
 
@@ -212,7 +213,7 @@ Kriterium: Das Diehl-Modbus-RTU-Modul für den Sharky 775 (3071008 bzw. 3071093)
 
 ### Schritt 7 – InfluxDB-Brücke: Wärme-/COP-Felder (`../HeatpumpInfluxDb`)
 
-- Typ `"double"` gibt es seit 3c.
+- Typ `"double"` neu einführen (in 3c nicht mehr nötig, weil `EnergieElektrisch` entfallen ist): `PdVariable` um `double doubleValue`, `readVariables()` um `AdsVariable<double>`; Ausgabe mit ausreichender Präzision (z. B. `std::fixed` + `std::setprecision(3)`), sonst schneiden 6 signifikante Stellen den Zählerstand ab.
 - `initVars()` Felder: `LeistungThermisch`, `COP` (0 wenn ungültig), `COP_gueltig` (bool), `EnergieWaerme` (double), `Durchfluss`, `WMZ_Vorlauf`, `WMZ_Ruecklauf`, `WMZ_ok` (bool), `Kalibrierfaktor`.
 - `HeatpumpSPS/doc/Grfana-queries.txt`: Flux-Beispiele Tages-/Monats-COP aus Zählerdifferenzen.
 
@@ -231,9 +232,9 @@ Die Lieferprüfung des Wärmezählers (`doc/COP-Messung.md` 2.1) geht auch schon
 
 1. Manuals: jede PDF lesbar, Modell im Text bestätigt (Schritt 1, erledigt).
 2. Build in XAE fehlerfrei (Nutzer); vorher XML/GUIDs/plcproj gegen bestehende Dateien geprüft.
-3. S0: nach Abgleich 24 h PLC-Zählerstand vs. DRT428DC-Display (≤ 0,01 kWh Abweichung); P_el im RUNNING 2–3,3 kW.
-4. HMI-Strom-Kachel zeigt P_el und Zählerstand; Abgleich über Settings funktioniert (Feld springt auf 0 zurück, Log-Eintrag).
-5. InfluxDB/Grafana: `LeistungElektrisch` und `EnergieElektrisch` (volle kWh-Auflösung) kommen an; Tagesverbrauch-Query liefert plausible Werte.
+3. S0: über 24 h Δ`pulseCount` / 2000 vs. ΔDRT428DC-Display (≤ 0,01 kWh Abweichung); P_el im RUNNING 2–3,3 kW.
+4. HMI-Strom-Kachel zeigt P_el.
+5. InfluxDB/Grafana: `LeistungElektrisch` kommt an (alle 5 s, Werte wie im HMI).
 
 ### Phase B – COP
 
@@ -411,3 +412,13 @@ Auf Wunsch des Nutzers: Das Feld „Stromzähler:“ macht das Dashboard unüber
 - HMI: Dashboard „Stromzähler:“ (Label + Wert), Settings „Stromzähler abgleichen“ (Label, Eingabe, „kWh“) und beide Symbole in `TcHmiSrv.Config.default.json` entfernt.
 - InfluxDB (3c): nur noch `LeistungElektrisch`.
 - Hinweis zum Download: `ST_ElectricMeterPersistent` und `ST_ConfigValues` sind persistent und haben sich geändert. TwinCAT kann dabei gespeicherte Werte verwerfen (`pulseCount`, schlimmstenfalls `configValues`) → vorher die `configValues` notieren und danach prüfen.
+
+### Merge SPS/HMI und Schritt 3c (2026-12-10)
+
+- Auf Auftrag des Nutzers sind `HeatpumpSPS` (Fast-Forward) und `../HeatpumpHMI` schon vor der Inbetriebnahme nach `master` gemergt und gepusht. `feature/cop-messung` ist dort lokal und remote gelöscht.
+- **HMI-Merge mit Konflikten:** Der HMI-Feature-Branch war von einem Stand vom März (22f641c) abgezweigt. Ihm fehlten 7 Commits aus `master` (u. a. Wasserstandsanzeige, `Dashboard8.svg`, neu formatiertes Dashboard).
+  Aufgelöst mit Dashboard und Settings aus `master`, darauf die zwei Elemente der Leistungskachel (links 23, oben 514) und der korrigierte `pressureLowMin`-Tooltip. TwoWay und min 0,2 waren in `master` schon vorhanden (max dort 2,5).
+  Die Lage der Kachel gegenüber den Linien in `Dashboard8.svg` muss der Nutzer im Designer prüfen.
+- **3c:** `../HeatpumpInfluxDb/heatpump.cpp`, `initVars()`: neuer Abschnitt „Energie“ mit `LeistungElektrisch` → `MAIN.pd.energy.powerElectric` (`"float"`). Sonst keine Änderung nötig.
+  Nutzer-Aktion: auf dem Pi (192.168.178.84) pullen, `ninja -C build`, `sudo systemctl restart heatpump`, in `journalctl -u heatpump -f` auf `LeistungElektrisch` prüfen.
+  Vorher muss die SPS mit `pd.energy` laufen (3a ist aktiv), sonst schlägt das Lesen des Symbols fehl und der ganze Datensatz geht verloren.
