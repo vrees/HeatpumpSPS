@@ -12,8 +12,8 @@ Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vor
 |---|---|---|---|---|---|
 | – | 1 | Manuals herunterladen | SPS | – | ☑ erledigt 2026-12-09 |
 | – | 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☑ erledigt 2026-12-09 |
-| A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10 (Build/Verknüpfung in XAE durch Nutzer offen) |
-| A | 3b | HMI: Strom-Kachel + Settings-Abgleich | HMI | 3a | ☐ offen (Branch am 2026-12-10 angelegt, mit pressureLowMin-Fix) |
+| A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10, Build unter Windows verifiziert 2026-12-10 (Verknüpfung/Aktivieren in XAE durch Nutzer offen) |
+| A | 3b | HMI: Strom-Kachel + Settings-Abgleich | HMI | 3a | ☑ erledigt 2026-12-10 (Prüfung im Designer + Veröffentlichen durch Nutzer offen) |
 | A | 3c | InfluxDB: P_el + Zählerstand | InfluxDb (+ SPS-Doku) | 3a | ☐ offen |
 | A | 3d | Inbetriebnahme Strom (Nutzer) + Merge nach `master` | alle | 3a–3c | ☐ offen |
 | – | E | Entscheidungspunkt: Modbus-Modul beschaffbar? | – | – | ☐ offen |
@@ -32,6 +32,7 @@ Die S0-Verdrahtung des Stromzählers ist aus Schritt 8 in Schritt 3d gewandert.
    Phase B auf `feature/cop-waermezaehler` (anlegen von `master` nach dem Merge aus 3d). Ein Schritt aus Phase B beginnt erst, wenn E = ja in der Status-Tabelle steht.
 3. Vorhandene Muster wiederverwenden (siehe „Fakten“); TcPOU/TcDUT-XML-Aufbau, GUIDs und `Heatpump.plcproj`-Einträge an bestehenden Dateien orientieren.
 4. TwinCAT kann unter Linux nicht kompiliert werden → am Ende auflisten, was der Nutzer in XAE bauen/verknüpfen/prüfen muss.
+   Unter Windows (TcXaeShell 3.1.4024.62 installiert) baut Claude das SPS-Projekt selbst über das Automation Interface (siehe Umsetzungsnotizen „Verifikation 3a“).
 5. Am Ende: Status-Tabelle aktualisieren (☑ + Datum), unter „Umsetzungsnotizen“ Abweichungen/Erkenntnisse ergänzen, lokal committen „COP Schritt N: …“ (kein Push), Ergebnis kurz berichten.
 
 ## Kontext
@@ -367,3 +368,38 @@ Nutzer-Aktionen in XAE:
    Abgleich vorerst in XAE (`GVL.configValues.electricMeterSetReading` schreiben), bis das Settings-Feld aus 3b da ist.
 6. **Hinweis für 3d:** Persistente Daten sichert TwinCAT beim geordneten Herunterfahren.
    Ob ein Stromausfall Impulse kostet, hängt von der USV-/NOVRAM-Ausstattung des CX ab. Nach dem ersten Spannungsausfall den Zählerstand mit dem Display vergleichen und bei Bedarf neu abgleichen.
+
+### Verifikation 3a unter Windows (2026-12-10)
+
+Auf dem Windows-Rechner ist TwinCAT XAE 3.1.4024.62 installiert (TcXaeShell, COM `TcXaeShell.DTE.15.0`). Claude hat das Projekt ohne Oberfläche über das Automation Interface gebaut (PowerShell, STA, mit COM-Message-Filter):
+- Lösung öffnen, PLC-Projekt über `LookupTreeItem("TIPC^Heatpump").NestedProject` holen.
+  Der Knoten heißt in der deutschen XAE „Heatpump **Projekt**“, deshalb findet `LookupTreeItem("TIPC^Heatpump^Heatpump Project")` nichts.
+- `CheckAllObjects()` = **True**, `SolutionBuild.Build` → **0 fehlgeschlagene Projekte**.
+- Gegenprobe an einer Kopie mit eingebautem Fehler (undeklarierte Variable in `FB_ElectricMeter`): `CheckAllObjects()` = False, Build schlägt fehl. Die Prüfung greift also wirklich.
+- Einschränkung: Die Fehlerliste (`ErrorList.ErrorItems`) bleibt ohne Oberfläche leer. Fehlertexte und Warnungen liefert dieser Weg nicht, nur gut/schlecht.
+- Der Build hat `Heatpump/Heatpump.tmc` (neuer Hash) und `HeatpumpSPS.tsproj` aktualisiert.
+  In der `.tsproj` steht jetzt `MAIN.pd.sensor.s0PulseElectricMeter` im Prozessabbild, das `AT %I*` wird also erkannt. Beide Dateien sind mit committet.
+  Offen bleiben die Verknüpfung mit Term 18 Kanal 2 und das Aktivieren (Nutzer).
+
+### Schritt 3b (2026-12-10)
+
+Repo `../HeatpumpHMI`, Branch `feature/cop-messung`.
+- `Contents/Dashboard.content`: Strom-Kachel unten links. Labels „Leistung el.:“ / „Stromzähler:“ (left 20, w 150, rechtsbündig, 18 px, Farbe wie die Komponenten-Labels `rgba(255,208,208)`).
+  Werte (left 178, w 140, 20 px, weiß, linksbündig) mit `{0|.2f} kW` bzw. `{0|.1f} kWh`. Zeilen bei y = 490 und 522.
+- `Contents/Settings.content`: linke Spalte y = 516: Label „Stromzähler abgleichen“, `TcHmiNumericInput` (w 100, 2 Nachkommastellen, min 0, max 999999, TwoWay) auf `GVL.configValues.electricMeterSetReading`, Einheit „kWh“.
+
+Abweichungen und Erkenntnisse:
+- **Symbol-Mapping nötig (fehlte im Plan):** Das HMI greift nur auf PLC-Symbole zu, die in `Server/TcHmiSrv/TcHmiSrv.Config.default.json` einzeln gemappt sind.
+  Die drei Symbole `PLC1.MAIN.pd.energy.powerElectric` (REAL), `PLC1.MAIN.pd.energy.energyElectricTotal` (LREAL) und `PLC1.GVL.configValues.electricMeterSetReading` (LREAL) sind dort an beiden Stellen eingetragen: Symboldefinition und Zugriffsliste, jeweils alphabetisch, im Format der vorhandenen Einträge.
+  Für Schritt 6 gilt das genauso.
+- **Platz der Kachel:** Laut Screenshot `doc/Screenshots_2026_mit_Zwischenkreis/WP_ZK_34_Grad.png` verläuft die Kältekreis-Leitung bei x ≈ 380 nach unten. Die Kachel bleibt deshalb bei x 20–318 und nicht bis 690 wie im Plan angenommen.
+  Für die COP-Kachel (Schritt 6) ist rechts davon im SVG kaum Platz. Dort muss vorher im Designer ein Ort gesucht werden (z. B. unter der Strom-Kachel oder zwischen Leitung und `Textblock_infotext`).
+  Die roten COP-Texte im Screenshot sind eine nachträgliche Bildanmerkung, kein HMI-Inhalt.
+- **Prüfung ohne Designer:** JSON gültig, keine doppelten Control-IDs, `<div>` ausgeglichen. `MSBuild HeatpumpHMI.hmiproj` (TcXaeShell-MSBuild) läuft mit 0 Warnungen und 0 Fehlern.
+  Er prüft aber im Wesentlichen die Paketierung, nicht die Bindungen und nicht die Optik.
+
+Nutzer-Aktionen:
+1. Zuerst 3a auf die SPS bringen (bauen, verknüpfen, aktivieren), sonst kennt der HMI-Server die neuen Symbole nicht.
+2. HMI-Projekt in XAE öffnen. Dashboard und Settings im Designer gegen das Hintergrundbild prüfen und Positionen bei Bedarf verschieben.
+   Im Mapping-Dialog prüfen, dass die drei neuen Symbole ohne Fehler aufgelöst werden.
+3. HMI veröffentlichen, unter http://192.168.178.14:1010/ prüfen: Kachel zeigt Werte, Eingabe eines Zählerstands springt nach dem Abgleich auf 0 zurück, Log-Eintrag erscheint. Mit dem Veröffentlichen wirkt auch der `pressureLowMin`-Fix.

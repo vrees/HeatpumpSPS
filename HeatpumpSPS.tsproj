@@ -32,7 +32,7 @@
 		</System>
 		<Plc>
 			<Project GUID="{B2D93252-973A-42CA-84AA-9B5A07DF2ABD}" Name="Heatpump" PrjFilePath="Heatpump\Heatpump.plcproj" TmcFilePath="Heatpump\Heatpump.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" TmcPath="Heatpump\Heatpump.tmc" TmcHash="{72B36454-3E09-8B3F-219F-34558A54C75C}">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" TmcPath="Heatpump\Heatpump.tmc" TmcHash="{1B4E735C-DDF2-AB28-CEF8-CFF180AA8314}">
 					<Name>Heatpump Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="1">
@@ -115,6 +115,11 @@
 						<Var>
 							<Name>MAIN.pd.sensor.photovoltaicSurplus</Name>
 							<Comment><![CDATA[ Photovoltaik Überschuss - gemeldet vom PV-WechselrichterEL1008.4*)]]></Comment>
+							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>MAIN.pd.sensor.s0PulseElectricMeter</Name>
+							<Comment><![CDATA[ S0-Impuls Stromzähler DRT428DC-V3 (2000 Imp./kWh, 30 ms) - EL1008 Term 18 Kanal 2]]></Comment>
 							<Type>BOOL</Type>
 						</Var>
 						<Var>
