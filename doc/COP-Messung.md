@@ -8,7 +8,9 @@ Live-COP und Perioden-COP der Wärmepumpe, berechnet in der SPS (CX5110), angeze
 
 **Stand (2026-12-10):** Konzept und Verdrahtung sind festgelegt.
 Der Wärmezähler ist bestellt: gebrauchter **Sharky 775, Art.-Nr. 3057150, Baujahr 2018** (Abschnitt 2.1).
-SPS-Code (Schritte 3–5), HMI (6), InfluxDB (7) und die übrige Hardware (8) folgen nach dem Plan.
+Umgesetzt wird in zwei Phasen:
+- **Phase A – Strommessung** (Schritte 3a–3d: SPS, HMI, InfluxDB, Inbetriebnahme) geht zuerst live.
+- **Phase B – Wärmezähler und COP** (Schritte 4–8) ist zurückgestellt, bis klar ist, ob sich das Modbus-Modul beschaffen lässt (Entscheidungspunkt E im Plan).
 
 ---
 
@@ -119,7 +121,7 @@ Vor der Bestellung des Netzteils prüfen: Gibt es 230 V am Einbauort?
 | 6 | n m | Datenleitung **J-Y(St)Y 2×2×0,8** | Länge nach Aufmaß; Paar 1 = RS485 A/B, Paar 2 = Reserve |
 | 7 | 2 | Widerstand **120 Ω, ¼ W** | Busabschluss an beiden Enden |
 | 8 | 1 | Patchkabel RJ45 | Gateway → Netzwerk-Switch |
-| 9 | ca. 2 m | Litze **0,5 mm²** (z. B. H05V-K) + Aderendhülsen 0,5 mm² | S0-Verdrahtung im Schaltschrank, + 24-V-Zuleitung Gateway |
+| 9 | ca. 2 m | Litze **0,5 mm²** (z. B. H05V-K) + Aderendhülsen 0,5 mm² | S0-Verdrahtung im Schaltschrank (schon für Schritt 3d nötig), + 24-V-Zuleitung Gateway |
 | 10 | 2 | Flachdichtung G1 | Zählerverschraubung; alte Dichtung zum Vergleich mitnehmen |
 | 11 | (1) | Lithium-Batterie **D-Zelle 3,6 V** für Sharky 775 (Ersatzbatterie mit Stecker) | nur falls eine A-Zelle eingebaut ist oder E-9 erscheint |
 
@@ -145,6 +147,8 @@ Diehl SHARKY 775 Ultraschall-Kompaktwärmezähler, MID, Anwendung Wärme
 ## 3. Verdrahtung
 
 ### 3.1 Stromzähler DRT428DC → EL1008 (S0, Klemmen 20 und 21)
+
+Die S0-Verdrahtung gehört zu Schritt 3d (Phase A). Sie hängt nicht vom Wärmezähler ab.
 
 #### Welcher Zähler?
 
@@ -277,9 +281,9 @@ Die Klemmstellen sind Federklemmen: mit einem kleinen Schlitzschraubendreher den
 | Last einschalten (z. B. WP läuft oder Zwischenkreispumpe von Hand) | **LED Kanal 2 an Term 18 blinkt synchron mit der S0-LED am Zähler** (2× je Wh; bei 2,5 kW ca. 1,4×/s) | LED nie an → Kl. 20/21 vertauscht oder 24 V fehlt (Spannung Kl. 20 gegen 0 V messen: 24 V) |
 | Standby | seltene Impulse (bei ca. 15 W ein Impuls alle 2 min) | – |
 | LED dauernd an | darf nicht vorkommen | Eingang direkt an +24 V (Optokoppler überbrückt) oder Ader S0-1/S0-2 verwechselt |
-| XAE online (vor Schritt 3 möglich) | I/O-Baum: Term 18 → Channel 2 → Input wechselt TRUE/FALSE | – |
+| XAE online (vor Schritt 3a möglich) | I/O-Baum: Term 18 → Channel 2 → Input wechselt TRUE/FALSE | – |
 
-Nach Schritt 3: `pd.sensor.s0PulseElectricMeter` mit Term 18 Channel 2 verknüpfen, dann den Zählerstand abgleichen (Abschnitt 5.3).
+Nach Schritt 3a: `pd.sensor.s0PulseElectricMeter` mit Term 18 Channel 2 verknüpfen, dann den Zählerstand abgleichen (Abschnitt 5.3).
 
 ### 3.2 Wärmezähler Sharky 775 – Modbus-RTU-Modul
 
@@ -454,32 +458,41 @@ Fällt dann das Modul aus, liefert das Gateway eventuell weiter alte Werte, und 
 Deshalb auf Durchleitung (Non-storage) umstellen.
 Lässt sich das nicht abschalten, siehe Hinweis für Schritt 4 im Umsetzungsplan.
 
-### 5.3 SPS-Parameter (`GVL.configValues`, ab Schritt 3)
+### 5.3 SPS-Parameter (`GVL.configValues`)
 
-| Parameter | Typ | Default | Bedeutung |
-|---|---|---|---|
-| `s0PulsesPerKWh` | UINT | 2000 | Impulskonstante DRT428DC-V3 |
-| `electricMeterSetReading` | REAL | 0 | Zählerstand-Abgleich: Wert > 0 eintragen (Display-Wert in kWh), die SPS setzt den Offset so, dass `energyElectricTotal` = Eingabe, und stellt den Parameter wieder auf 0 |
-| `heatMeterIp` | STRING(15) | '192.168.178.15' | IP des Gateways |
-| `heatMeterUnitId` | BYTE | 1 | Modbus-Slave-ID des Moduls |
-| `heatMeterPollSec` | UINT | 10 | Abfrageintervall der SPS (das Modul aktualisiert trotzdem nur alle 60 s) |
-| `heatMeterTimeoutSec` | UINT | 180 | ohne gültige Antwort so lange → `meterOk := FALSE` |
-| `copSettlingSec` | UINT | 300 | Live-COP erst gültig, wenn der Verdichter so lange läuft |
+| Parameter | Typ | Default | Ab Schritt | Bedeutung |
+|---|---|---|---|---|
+| `s0PulsesPerKWh` | UINT | 2000 | 3a (Phase A) | Impulskonstante DRT428DC-V3; nicht im HMI, Änderung nur über XAE |
+| `electricMeterSetReading` | LREAL | 0 | 3a (Phase A) | Zählerstand-Abgleich: Wert > 0 eintragen (Display-Wert in kWh), die SPS setzt den Offset so, dass `energyElectricTotal` = Eingabe, und stellt den Parameter wieder auf 0. LREAL, weil REAL bei Zählerständen über 100 000 kWh zu ungenau wird |
+| `heatMeterIp` | STRING(15) | '192.168.178.15' | 4 (Phase B) | IP des Gateways |
+| `heatMeterUnitId` | BYTE | 1 | 4 (Phase B) | Modbus-Slave-ID des Moduls |
+| `heatMeterPollSec` | UINT | 10 | 4 (Phase B) | Abfrageintervall der SPS (das Modul aktualisiert trotzdem nur alle 60 s) |
+| `heatMeterTimeoutSec` | UINT | 180 | 4 (Phase B) | ohne gültige Antwort so lange → `meterOk := FALSE` |
+| `copSettlingSec` | UINT | 300 | 5 (Phase B) | Live-COP erst gültig, wenn der Verdichter so lange läuft |
 
-Die genauen Datentypen legt Schritt 3 fest.
+Die Datentypen der Phase-B-Parameter legen die Schritte 4 und 5 endgültig fest.
 
 **Zählerstand abgleichen:** Display ablesen (z. B. 6171,73 kWh am 2026-12-09) und im HMI unter Settings als `electricMeterSetReading` eintragen.
 Am besten bei geringer Last, damit zwischen Ablesen und Eingabe kaum Impulse anfallen.
 
 ---
 
-## 6. Berechnung (Schritt 5)
+## 6. Berechnung (Schritte 3a und 5)
 
-### SPS-Strukturen (Schritte 3–5)
+### SPS-Strukturen
 
-- `pd.energy : ST_Energy`: `powerElectric`, `powerThermal`, `copLive`, `copLiveValid`, `energyElectricTotal` (LREAL kWh), `energyThermalTotal` (LREAL kWh, vom Wärmezähler), `flowRate` (m³/h), `meterTempFlow`, `meterTempReturn`, `meterPower`, `meterOk`, `meterErrorCode`, `meterLastUpdate`, `copLastCycle`, `copToday`, `copMonth`, `copYear`, `calibrationFactor`
-- `GVL.energyPersistent : ST_EnergyPersistent` (`VAR_GLOBAL PERSISTENT`): S0-Impulszähler (ULINT), Offset kWh, Periodenstartwerte el/th für Zyklus/Tag/Monat/Jahr, letzte Tag-/Monat-/Jahr-Kennung, Kalibrierfaktor (Init 1,0)
-- FBs in `POUs/energy/`: `FB_ElectricMeter`, `FB_HeatMeterModbus`, `FB_CopCalculator`, zusammengefasst in `FB_Energy`. MAIN: `fbEnergy(pd := pd);` nach `fbProcessdata`.
+- `pd.energy : ST_Energy`, schrittweise erweitert:
+  - 3a (Phase A): `powerElectric` (REAL kW), `energyElectricTotal` (LREAL kWh)
+  - 4 (Phase B): `energyThermalTotal` (LREAL kWh, vom Wärmezähler), `flowRate` (m³/h), `meterTempFlow`, `meterTempReturn`, `meterPower`, `meterOk`, `meterErrorCode`, `meterLastUpdate`
+  - 5 (Phase B): `powerThermal`, `copLive`, `copLiveValid`, `copLastCycle`, `copToday`, `copMonth`, `copYear`, `calibrationFactor`
+- Persistente Daten in zwei getrennten Strukturen (`VAR_GLOBAL PERSISTENT` in `GVL`). Eine spätere Erweiterung der COP-Struktur soll den Stromzählerstand nicht gefährden.
+  - 3a: `GVL.electricMeterPersistent : ST_ElectricMeterPersistent`: S0-Impulszähler `pulseCount` (ULINT), `offsetKWh` (LREAL)
+  - 5: `GVL.copPersistent : ST_CopPersistent`: Periodenstartwerte el./th. für Zyklus/Tag/Monat/Jahr, letzte Tag-/Monat-/Jahr-Kennung, Kalibrierfaktor (Init 1,0)
+- FBs in `POUs/energy/`, zusammengefasst in `FB_Energy`:
+  - 3a: `FB_ElectricMeter`, `FB_Energy`; MAIN: `fbEnergy(pd := pd);` nach `fbProcessdata`
+  - 4: `FB_HeatMeterModbus`
+  - 5: `FB_CopCalculator`
+  - Die Schritte 4 und 5 ergänzen nur Aufrufe in `FB_Energy`, MAIN bleibt unverändert.
 
 ### Elektrische Energie und Leistung
 
@@ -550,6 +563,8 @@ copLive   = P_th / P_el
 
 ## 7. Inbetriebnahme-Checkliste
 
+Punkte 1–4 und 17a gehören zu **Phase A** (Schritt 3d), die übrigen zu **Phase B**.
+
 | # | Prüfung | Erwartet |
 |---|---|---|
 | 1 | S0-Verdrahtung (Abschnitt 3.1, Prüfung) | LED Term 18 Kanal 2 blinkt synchron zur S0-LED des Zählers |
@@ -568,7 +583,8 @@ copLive   = P_th / P_el
 | 14 | COP im RUNNING | 3,3–5,4 |
 | 15 | Fehlerfall: Gateway abziehen | nach 180 s `meterOk` FALSE, Log-Eintrag, COP „–“, Zustandsmaschine läuft normal weiter |
 | 16 | Tageswechsel | `copToday` beginnt neu |
-| 17 | HMI-Kachel und Grafana | zeigen die Werte |
+| 17a | HMI-Strom-Kachel und Grafana (Phase A) | P_el und Zählerstand sichtbar; `LeistungElektrisch`/`EnergieElektrisch` in InfluxDB |
+| 17b | HMI-COP-Kachel und Grafana (Phase B) | zeigen die COP-Werte |
 
 ---
 
