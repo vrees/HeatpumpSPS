@@ -283,7 +283,7 @@ Die Klemmstellen sind Federklemmen: mit einem kleinen Schlitzschraubendreher den
 | LED dauernd an | darf nicht vorkommen | Eingang direkt an +24 V (Optokoppler überbrückt) oder Ader S0-1/S0-2 verwechselt |
 | XAE online (vor Schritt 3a möglich) | I/O-Baum: Term 18 → Channel 2 → Input wechselt TRUE/FALSE | – |
 
-Nach Schritt 3a: `pd.sensor.s0PulseElectricMeter` mit Term 18 Channel 2 verknüpfen, dann den Zählerstand abgleichen (Abschnitt 5.3).
+Nach Schritt 3a: `pd.sensor.s0PulseElectricMeter` mit Term 18 Channel 2 verknüpfen.
 
 ### 3.2 Wärmezähler Sharky 775 – Modbus-RTU-Modul
 
@@ -463,7 +463,6 @@ Lässt sich das nicht abschalten, siehe Hinweis für Schritt 4 im Umsetzungsplan
 | Parameter | Typ | Default | Ab Schritt | Bedeutung |
 |---|---|---|---|---|
 | `s0PulsesPerKWh` | UINT | 2000 | 3a (Phase A) | Impulskonstante DRT428DC-V3; nicht im HMI, Änderung nur über XAE |
-| `electricMeterSetReading` | LREAL | 0 | 3a (Phase A) | Zählerstand-Abgleich: Wert > 0 eintragen (Display-Wert in kWh), die SPS setzt den Offset so, dass `energyElectricTotal` = Eingabe, und stellt den Parameter wieder auf 0. LREAL, weil REAL bei Zählerständen über 100 000 kWh zu ungenau wird |
 | `heatMeterIp` | STRING(15) | '192.168.178.15' | 4 (Phase B) | IP des Gateways |
 | `heatMeterUnitId` | BYTE | 1 | 4 (Phase B) | Modbus-Slave-ID des Moduls |
 | `heatMeterPollSec` | UINT | 10 | 4 (Phase B) | Abfrageintervall der SPS (das Modul aktualisiert trotzdem nur alle 60 s) |
@@ -472,8 +471,8 @@ Lässt sich das nicht abschalten, siehe Hinweis für Schritt 4 im Umsetzungsplan
 
 Die Datentypen der Phase-B-Parameter legen die Schritte 4 und 5 endgültig fest.
 
-**Zählerstand abgleichen:** Display ablesen (z. B. 6171,73 kWh am 2026-12-09) und im HMI unter Settings als `electricMeterSetReading` eintragen.
-Am besten bei geringer Last, damit zwischen Ablesen und Eingabe kaum Impulse anfallen.
+Einen Zählerstand-Abgleich mit dem Display gibt es nicht mehr (2026-12-10 entfernt: Feld `electricMeterSetReading`, Offset `offsetKWh`, `energyElectricTotal`).
+Die SPS zählt nur die Impulse; für den COP zählen nur Energiedifferenzen, dafür braucht es keinen absoluten Zählerstand.
 
 ---
 
@@ -482,11 +481,11 @@ Am besten bei geringer Last, damit zwischen Ablesen und Eingabe kaum Impulse anf
 ### SPS-Strukturen
 
 - `pd.energy : ST_Energy`, schrittweise erweitert:
-  - 3a (Phase A): `powerElectric` (REAL kW), `energyElectricTotal` (LREAL kWh)
+  - 3a (Phase A): `powerElectric` (REAL kW)
   - 4 (Phase B): `energyThermalTotal` (LREAL kWh, vom Wärmezähler), `flowRate` (m³/h), `meterTempFlow`, `meterTempReturn`, `meterPower`, `meterOk`, `meterErrorCode`, `meterLastUpdate`
   - 5 (Phase B): `powerThermal`, `copLive`, `copLiveValid`, `copLastCycle`, `copToday`, `copMonth`, `copYear`, `calibrationFactor`
-- Persistente Daten in zwei getrennten Strukturen (`VAR_GLOBAL PERSISTENT` in `GVL`). Eine spätere Erweiterung der COP-Struktur soll den Stromzählerstand nicht gefährden.
-  - 3a: `GVL.electricMeterPersistent : ST_ElectricMeterPersistent`: S0-Impulszähler `pulseCount` (ULINT), `offsetKWh` (LREAL)
+- Persistente Daten in zwei getrennten Strukturen (`VAR_GLOBAL PERSISTENT` in `GVL`). Eine spätere Erweiterung der COP-Struktur soll den S0-Impulszähler nicht gefährden.
+  - 3a: `GVL.electricMeterPersistent : ST_ElectricMeterPersistent`: S0-Impulszähler `pulseCount` (ULINT)
   - 5: `GVL.copPersistent : ST_CopPersistent`: Periodenstartwerte el./th. für Zyklus/Tag/Monat/Jahr, letzte Tag-/Monat-/Jahr-Kennung, Kalibrierfaktor (Init 1,0)
 - FBs in `POUs/energy/`, zusammengefasst in `FB_Energy`:
   - 3a: `FB_ElectricMeter`, `FB_Energy`; MAIN: `fbEnergy(pd := pd);` nach `fbProcessdata`
@@ -499,7 +498,7 @@ Am besten bei geringer Last, damit zwischen Ablesen und Eingabe kaum Impulse anf
 Umgesetzt in `POUs/energy/FB_ElectricMeter.TcPOU` (Schritt 3a):
 
 ```
-energyElectricTotal [kWh] = offsetKWh + pulseCount / s0PulsesPerKWh
+E_el [kWh]                = pulseCount / s0PulsesPerKWh   (nur für Differenzen ΔE_el, kein Zählerstand)
 P_el [kW]                 = (N / s0PulsesPerKWh) × 3600 / T [s]
                             Messfenster von Impuls zu Impuls, T ≥ 30 s, N = Impulse im Fenster (ohne Startimpuls)
 P_el                      = 3600 / (s0PulsesPerKWh × t [s]),  sobald das < P_Fenster / 2 ist   (t = Zeit seit dem letzten Impuls)
@@ -576,7 +575,7 @@ Punkte 1–4 und 17a gehören zu **Phase A** (Schritt 3d), die übrigen zu **Pha
 |---|---|---|
 | 1 | S0-Verdrahtung (Abschnitt 3.1, Prüfung) | LED Term 18 Kanal 2 blinkt synchron zur S0-LED des Zählers |
 | 2 | XAE: Build fehlerfrei, `pd.sensor.s0PulseElectricMeter` ↔ Term 18 Channel 2 verknüpft, aktiviert | – |
-| 3 | Zählerstand abgleichen (`electricMeterSetReading`), nach 24 h vergleichen | SPS-Zählerstand = Display (≤ 0,01 kWh Abweichung) |
+| 3 | `GVL.electricMeterPersistent.pulseCount` und Display-Zählerstand notieren, nach 24 h vergleichen | Δ`pulseCount` / 2000 = ΔDisplay (≤ 0,01 kWh Abweichung) |
 | 4 | P_el im RUNNING | 2–3,3 kW, vergleichbar mit der kW-Anzeige des DRT428DC |
 | 5 | Wärmezähler bei Lieferung prüfen (Abschnitt 2.1) | 130 mm / G1B, Batterietyp bekannt, kein E-9, Einbauort Rücklauf, Fühler passend, Steckplatz frei |
 | 6 | Wärmezähler eingebaut, befüllt, entlüftet | kein E-7, Durchfluss im Display ≈ 1,85 m³/h im RUNNING |
@@ -590,7 +589,7 @@ Punkte 1–4 und 17a gehören zu **Phase A** (Schritt 3d), die übrigen zu **Pha
 | 14 | COP im RUNNING | 3,3–5,4 |
 | 15 | Fehlerfall: Gateway abziehen | nach 180 s `meterOk` FALSE, Log-Eintrag, COP „–“, Zustandsmaschine läuft normal weiter |
 | 16 | Tageswechsel | `copToday` beginnt neu |
-| 17a | HMI-Strom-Kachel und Grafana (Phase A) | P_el und Zählerstand sichtbar; `LeistungElektrisch`/`EnergieElektrisch` in InfluxDB |
+| 17a | HMI-Strom-Kachel und Grafana (Phase A) | P_el sichtbar; `LeistungElektrisch` in InfluxDB |
 | 17b | HMI-COP-Kachel und Grafana (Phase B) | zeigen die COP-Werte |
 
 ---

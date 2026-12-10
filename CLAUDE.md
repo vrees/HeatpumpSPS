@@ -114,7 +114,8 @@ Concept, wiring, Modbus registers, formulas and commissioning: `doc/COP-Messung.
 - **Phase A – electric metering (goes live first, branch `feature/cop-messung`, merged to `master` after commissioning):**
   DRT428DC-V3 S0 output (terminal 20 = S0+ on +24 V, 21 = S0− → EL1008 Term 18 CH2; 2000 imp/kWh, 30 ms)
   → `pd.sensor.s0PulseElectricMeter` → `FB_ElectricMeter` (energy from pulse count, P_el from pulse interval), called by `FB_Energy`; MAIN: `fbEnergy(pd := pd);` after `fbProcessdata`.
-  Balance boundary = whole system (compressor, pumps, control). Shown in an HMI tile and exported to InfluxDB (`LeistungElektrisch`, `EnergieElektrisch`).
+  Balance boundary = whole system (compressor, pumps, control). Shown in an HMI tile and exported to InfluxDB (`LeistungElektrisch`).
+  No meter-reading offset/total in the PLC (removed 2026-12-10); energy deltas for COP come from `pulseCount / s0PulsesPerKWh`.
 - **Phase B – heat meter and COP (on hold until a Modbus module for the Sharky can be procured, later branch `feature/cop-waermezaehler`):**
   - Thermal: Diehl Sharky 775 (return line, battery) + Modbus RTU module → Waveshare RS485 TO ETH (B) gateway `192.168.178.15:502`
     → `FB_HeatMeterModbus` (TF6250 / `Tc2_ModbusSrv`, `FB_MBReadInputRegs`, big-endian floats). The module refreshes its registers at most every 60 s.
@@ -123,8 +124,8 @@ Concept, wiring, Modbus registers, formulas and commissioning: `doc/COP-Messung.
 - **No feedback into `FB_StateMachine`;** meter faults are informational only (LogMessage, `meterOk`, COP shown as "–").
 - **Data:** `pd.energy : ST_Energy` (live values, extended per step).
   Persistent data is split so that extending the COP structure cannot reset the electricity meter reading:
-  `GVL.electricMeterPersistent : ST_ElectricMeterPersistent` (pulse counter, offset; phase A) and `GVL.copPersistent : ST_CopPersistent` (period start values, calibration factor; phase B).
-- **`GVL.configValues` parameters:** phase A `s0PulsesPerKWh`, `electricMeterSetReading` (LREAL);
+  `GVL.electricMeterPersistent : ST_ElectricMeterPersistent` (pulse counter; phase A) and `GVL.copPersistent : ST_CopPersistent` (period start values, calibration factor; phase B).
+- **`GVL.configValues` parameters:** phase A `s0PulsesPerKWh`;
   phase B `heatMeterIp`, `heatMeterUnitId`, `heatMeterPollSec`, `heatMeterTimeoutSec`, `copSettlingSec`.
 
 ## Common Development Tasks

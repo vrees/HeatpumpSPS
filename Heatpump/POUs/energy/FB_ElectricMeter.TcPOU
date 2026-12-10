@@ -2,12 +2,10 @@
 <TcPlcObject Version="1.1.0.1">
   <POU Name="FB_ElectricMeter" Id="{f8b7e555-3849-4bfc-a7f0-dac98cc32b7c}" SpecialFunc="None">
     <Declaration><![CDATA[(* Stromzähler DRT428DC-V3 über den S0-Impulsausgang (EL1008 Term 18 Kanal 2, 2000 Imp./kWh, 30 ms).
-   - Zählerstand: Offset + Impulse / s0PulsesPerKWh. Impulse und Offset liegen persistent in GVL.electricMeterPersistent.
+   - Impulse werden persistent in GVL.electricMeterPersistent.pulseCount gezählt (Energie = Impulse / s0PulsesPerKWh).
    - P_el: mittlere Leistung in einem Messfenster. Es läuft von Impuls zu Impuls und dauert mindestens WINDOW_MIN.
      Weil das Fenster an Impulsen beginnt und endet, entsteht kein Zählfehler von ±1 Impuls.
-   - Bleiben Impulse aus (z. B. Verdichter aus), fällt P_el ab und ist nach PULSE_TIMEOUT 0.
-   - Abgleich: configValues.electricMeterSetReading > 0 setzt den Offset so, dass der Zählerstand dem eingetragenen
-     Display-Wert entspricht; danach wird der Parameter wieder 0. *)
+   - Bleiben Impulse aus (z. B. Verdichter aus), fällt P_el ab und ist nach PULSE_TIMEOUT 0. *)
 FUNCTION_BLOCK FB_ElectricMeter
 VAR_INPUT
 	pd					:	REFERENCE TO ST_ProcessData;
@@ -31,14 +29,6 @@ END_VAR
 ]]></Declaration>
     <Implementation>
       <ST><![CDATA[fPulsesPerKWh := UINT_TO_LREAL(GVL.configValues.s0PulsesPerKWh);
-
-(* Zählerstand-Abgleich: Display-Wert [kWh] im HMI (Settings) oder in XAE eintragen *)
-IF GVL.configValues.electricMeterSetReading > 0 AND fPulsesPerKWh > 0 THEN
-	GVL.electricMeterPersistent.offsetKWh := GVL.configValues.electricMeterSetReading
-		- ULINT_TO_LREAL(GVL.electricMeterPersistent.pulseCount) / fPulsesPerKWh;
-	LogMessage(E_LogType.INFO, 'Stromzähler abgeglichen auf [kWh]: ', LREAL_TO_FMTSTR(GVL.configValues.electricMeterSetReading, 2, TRUE));
-	GVL.configValues.electricMeterSetReading := 0;
-END_IF
 
 (* Zeitmessung: ET ist danach aktuell für diesen Zyklus *)
 rtPulse(CLK := pd.sensor.s0PulseElectricMeter);
@@ -76,12 +66,6 @@ IF bWindowActive AND tonSincePulse.ET >= PULSE_TIMEOUT THEN
 	bWindowActive := FALSE;
 	nWindowPulses := 0;
 	fPowerWindow := 0;
-END_IF
-
-(* Zählerstand *)
-IF fPulsesPerKWh > 0 THEN
-	pd.energy.energyElectricTotal := GVL.electricMeterPersistent.offsetKWh
-		+ ULINT_TO_LREAL(GVL.electricMeterPersistent.pulseCount) / fPulsesPerKWh;
 END_IF
 
 (* Leistung. Seit dem letzten Impuls ist höchstens die Energie eines Impulses geflossen, die mittlere Leistung seither

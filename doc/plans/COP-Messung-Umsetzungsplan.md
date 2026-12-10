@@ -4,7 +4,7 @@ Branches (in jedem betroffenen Repo: `HeatpumpSPS`, `../HeatpumpHMI`, `../Heatpu
 - **Phase A (Strommessung):** `feature/cop-messung`, nach Schritt 3d Merge nach `master`
 - **Phase B (COP):** `feature/cop-waermezaehler`, neu von `master`, erst nach Entscheidungspunkt E
 
-Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vorgezogen, Grilling Q18–Q31)
+Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vorgezogen, Grilling Q18–Q31; Zählerstand-Abgleich wieder entfernt)
 
 ## Status
 
@@ -13,8 +13,8 @@ Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vor
 | – | 1 | Manuals herunterladen | SPS | – | ☑ erledigt 2026-12-09 |
 | – | 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☑ erledigt 2026-12-09 |
 | A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10, Build unter Windows verifiziert, vom Nutzer verknüpft, aktiviert und online geprüft 2026-12-10 |
-| A | 3b | HMI: Strom-Kachel + Settings-Abgleich | HMI | 3a | ☑ erledigt 2026-12-10 (Prüfung im Designer + Veröffentlichen durch Nutzer offen) |
-| A | 3c | InfluxDB: P_el + Zählerstand | InfluxDb (+ SPS-Doku) | 3a | ☐ offen |
+| A | 3b | HMI: Strom-Kachel (nur P_el) | HMI | 3a | ☑ erledigt 2026-12-10, Zählerstand und Settings-Abgleich wieder entfernt 2026-12-10 (Prüfung im Designer + Veröffentlichen durch Nutzer offen) |
+| A | 3c | InfluxDB: P_el | InfluxDb (+ SPS-Doku) | 3a | ☐ offen |
 | A | 3d | Inbetriebnahme Strom (Nutzer) + Merge nach `master` | alle | 3a–3c | ☐ offen |
 | – | E | Entscheidungspunkt: Modbus-Modul beschaffbar? | – | – | ☐ offen |
 | B | 4 | SPS: Wärmezähler per Modbus TCP | SPS | 3d, E = ja | ⏸ zurückgestellt |
@@ -154,12 +154,8 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
 
 ### Schritt 3c – InfluxDB-Brücke (`../HeatpumpInfluxDb`, Branch `feature/cop-messung` neu von `master`)
 
-- `PdVariable` um `double doubleValue` erweitern; `readVariables()` um `else if (var.type == "double")` mit `AdsVariable<double>` ergänzen.
-  Ausgabe mit ausreichender Präzision (z. B. `std::fixed` + `std::setprecision(3)` nur für diesen Wert), sonst schneidet der Default von 6 signifikanten Stellen den kWh-Zählerstand ab.
-- `initVars()`:
-  - `LeistungElektrisch` → `MAIN.pd.energy.powerElectric` (`"float"`)
-  - `EnergieElektrisch` → `MAIN.pd.energy.energyElectricTotal` (`"double"`)
-- `HeatpumpSPS/doc/Grfana-queries.txt`: Flux-Beispiele Tages- und Monatsverbrauch in kWh aus der Differenz von `EnergieElektrisch` (z. B. `aggregateWindow(every: 1d, fn: last)` + `difference()`).
+- `initVars()`: `LeistungElektrisch` → `MAIN.pd.energy.powerElectric` (`"float"`).
+  `EnergieElektrisch` entfällt: `energyElectricTotal` wurde am 2026-12-10 entfernt (siehe Umsetzungsnotizen „Zählerstand-Abgleich entfernt“).
 
 **Fertig wenn:** Nutzer hat auf dem Pi gebaut (`ninja -C build`), `sudo systemctl restart heatpump`, neue Felder in `journalctl -u heatpump -f` sichtbar.
 
@@ -169,7 +165,7 @@ Verworfen: M-Bus (EtherCAT-Master ED6781 erst ~Q2/2027; KL6781 bräuchte BK1120)
   1. S0-Verdrahtung nach `doc/COP-Messung.md` 3.1 (durch eine Elektrofachkraft), Prüfung dort (LED Term 18 Kanal 2).
   2. XAE: bauen, verknüpfen, aktivieren (aus 3a).
   3. HMI veröffentlichen (3b), Brücke auf dem Pi deployen (3c).
-  4. Zählerstand über Settings `electricMeterSetReading` abgleichen, nach 24 h vergleichen (Checkliste `doc/COP-Messung.md` 7, Punkte 1–4).
+  4. `pulseCount` mit dem Display-Zählerstand über 24 h vergleichen (Checkliste `doc/COP-Messung.md` 7, Punkte 1–4).
 - Danach Claude auf Auftrag: `feature/cop-messung` nach `master` mergen, in allen 3 Repos; Push nur, wenn ausdrücklich beauftragt. Status-Tabelle pflegen.
 
 **Fertig wenn:** Verifikation Phase A erfüllt und gemergt.
@@ -202,7 +198,7 @@ Kriterium: Das Diehl-Modbus-RTU-Modul für den Sharky 775 (3071008 bzw. 3071093)
   - Live: `P_th = k × 1,15 × flowRate × (pd.sensor.temperatureFlow − pd.sensor.temperatureReturn)` [kW]; `copLive = P_th / P_el`; gültig nur wenn Verdichter seit ≥ `copSettlingSec` an, `meterOk`, P_el > 0,3 kW.
   - Zyklus: Start = steigende Flanke `pd.actor.operatingStateCompressor`; Ende = Verdichter und `operatingStateWaterPump` aus. `copLastCycle = ΔE_th(WMZ) / ΔE_el`.
   - Selbstkalibrierung am Zyklusende: `k_neu = ΔE_th(WMZ) / ∫P_th_unkorrigiert dt`, nur wenn ΔE_th ≥ 5 kWh; begrenzt 0,8–1,2; EMA α = 0,3; persistent.
-  - Perioden: Tag/Monat/Jahr-Wechsel über `GVL.fbLocalTime.systemTime` (nur bei `bValid`); Startwerte persistent; ΔE_el aus `energyElectricTotal`; COP = ΔE_th / ΔE_el (inkl. Standby); bei ΔE_el < 0,1 kWh kein Wert.
+  - Perioden: Tag/Monat/Jahr-Wechsel über `GVL.fbLocalTime.systemTime` (nur bei `bValid`); Startwerte persistent; ΔE_el aus `GVL.electricMeterPersistent.pulseCount / s0PulsesPerKWh`; COP = ΔE_th / ΔE_el (inkl. Standby); bei ΔE_el < 0,1 kWh kein Wert.
 - Aufruf in `FB_Energy`; MAIN bleibt unverändert. Keine Rückwirkung auf `FB_StateMachine`.
 
 **Fertig wenn:** Code; Nutzer-Aktion: in XAE bauen, Online-Werte prüfen.
@@ -210,7 +206,7 @@ Kriterium: Das Diehl-Modbus-RTU-Modul für den Sharky 775 (3071008 bzw. 3071093)
 ### Schritt 6 – HMI: COP-Kachel + Settings (`../HeatpumpHMI`)
 
 - `Contents/Dashboard.content`: COP-Kachel rechts neben der Strom-Kachel aus 3b, mit P_th (kW, 1 Nachkommastelle), Live-COP (2 Nachkommastellen, „–“ wenn `copLiveValid` FALSE), COP Zyklus/heute/Monat/Jahr; Status-Ellipse grün/rot an `pd.energy.meterOk`.
-- `Contents/Settings.content`: `heatMeterIp`, `copSettlingSec` (TwoWay). `electricMeterSetReading` gibt es schon seit 3b.
+- `Contents/Settings.content`: `heatMeterIp`, `copSettlingSec` (TwoWay).
 
 **Fertig wenn:** Nutzer hat HMI in XAE veröffentlicht und unter http://192.168.178.14:1010/ geprüft.
 
@@ -406,3 +402,12 @@ Nutzer-Aktionen:
 2. HMI-Projekt in XAE öffnen. Dashboard und Settings im Designer gegen das Hintergrundbild prüfen und Positionen bei Bedarf verschieben.
    Im Mapping-Dialog prüfen, dass die drei neuen Symbole ohne Fehler aufgelöst werden.
 3. HMI veröffentlichen, unter http://192.168.178.14:1010/ prüfen: Kachel zeigt Werte, Eingabe eines Zählerstands springt nach dem Abgleich auf 0 zurück, Log-Eintrag erscheint. Mit dem Veröffentlichen wirkt auch der `pressureLowMin`-Fix.
+
+### Zählerstand-Abgleich entfernt (2026-12-10)
+
+Auf Wunsch des Nutzers: Das Feld „Stromzähler:“ macht das Dashboard unübersichtlich, und der einzustellende Offset ist fehleranfällig.
+- SPS: `ST_Energy.energyElectricTotal`, `ST_ElectricMeterPersistent.offsetKWh` und `ST_ConfigValues.electricMeterSetReading` gelöscht, ebenso Abgleich und Zählerstand-Berechnung in `FB_ElectricMeter`.
+  `pulseCount` bleibt; der COP (Schritt 5) rechnet ΔE_el aus `pulseCount / s0PulsesPerKWh`, ein absoluter Zählerstand ist dafür nicht nötig.
+- HMI: Dashboard „Stromzähler:“ (Label + Wert), Settings „Stromzähler abgleichen“ (Label, Eingabe, „kWh“) und beide Symbole in `TcHmiSrv.Config.default.json` entfernt.
+- InfluxDB (3c): nur noch `LeistungElektrisch`.
+- Hinweis zum Download: `ST_ElectricMeterPersistent` und `ST_ConfigValues` sind persistent und haben sich geändert. TwinCAT kann dabei gespeicherte Werte verwerfen (`pulseCount`, schlimmstenfalls `configValues`) → vorher die `configValues` notieren und danach prüfen.

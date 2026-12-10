@@ -4,7 +4,6 @@
     <Declaration><![CDATA[TYPE ST_Energy :
 STRUCT
 	powerElectric			:	REAL;		// Elektrische Leistung der ganzen Anlage [kW], aus den S0-Impulsen des Stromzählers (FB_ElectricMeter)
-	energyElectricTotal		:	LREAL;		// Zählerstand Stromzähler [kWh] = Offset + Impulse / s0PulsesPerKWh
 	// Phase B (Wärmezähler, COP) ergänzt hier weitere Felder, siehe doc/COP-Messung.md Abschnitt 6
 END_STRUCT
 END_TYPE

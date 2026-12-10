@@ -23,7 +23,6 @@ STRUCT
 
 	// Stromzähler (S0). Neue Parameter immer am Ende anfügen: die Struktur ist persistent, vorhandene Einträge sollen ihre Lage behalten
 	s0PulsesPerKWh					:	UINT	:= 	2000; 	// Impulskonstante des Stromzählers DRT428DC-V3 [Imp./kWh]
-	electricMeterSetReading			:	LREAL	:= 	0; 		// Zählerstand-Abgleich: Display-Wert [kWh] eintragen; die SPS setzt den Offset und stellt den Wert wieder auf 0
 END_STRUCT
 END_TYPE
 ]]></Declaration>

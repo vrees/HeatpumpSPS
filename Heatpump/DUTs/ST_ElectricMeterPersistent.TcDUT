@@ -7,7 +7,6 @@
 TYPE ST_ElectricMeterPersistent :
 STRUCT
 	pulseCount				:	ULINT;		// S0-Impulse seit Inbetriebnahme
-	offsetKWh				:	LREAL;		// Offset [kWh], beim Abgleich (configValues.electricMeterSetReading) so gesetzt, dass der Zählerstand dem Display entspricht
 END_STRUCT
 END_TYPE
 ]]></Declaration>
