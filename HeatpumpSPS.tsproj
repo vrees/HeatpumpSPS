@@ -992,6 +992,7 @@ Bit1: Value bigger/equal Limit2]]></Comment>
 		<OwnerA Name="TIPC^Heatpump^Heatpump Instance">
 			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 10 (EK1200)^Term 18 (EL1008)">
 				<Link VarA="PlcTask Inputs^MAIN.pd.incident.incidentFlowIntermediateCircuit" VarB="Channel 1^Input"/>
+				<Link VarA="PlcTask Inputs^MAIN.pd.sensor.s0PulseElectricMeter" VarB="Channel 2^Input"/>
 			</OwnerB>
 			<OwnerB Name="TIID^Device 1 (EtherCAT)^Term 10 (EK1200)^Term 19 (EL3204)">
 				<Link VarA="PlcTask Inputs^MAIN.fbProcessdata.sensorRaw.temperatureSourceWaterIn" VarB="RTD Inputs Channel 1^Value"/>

@@ -12,7 +12,7 @@ Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vor
 |---|---|---|---|---|---|
 | – | 1 | Manuals herunterladen | SPS | – | ☑ erledigt 2026-12-09 |
 | – | 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☑ erledigt 2026-12-09 |
-| A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10, Build unter Windows verifiziert 2026-12-10 (Verknüpfung/Aktivieren in XAE durch Nutzer offen) |
+| A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10, Build unter Windows verifiziert, vom Nutzer verknüpft, aktiviert und online geprüft 2026-12-10 |
 | A | 3b | HMI: Strom-Kachel + Settings-Abgleich | HMI | 3a | ☑ erledigt 2026-12-10 (Prüfung im Designer + Veröffentlichen durch Nutzer offen) |
 | A | 3c | InfluxDB: P_el + Zählerstand | InfluxDb (+ SPS-Doku) | 3a | ☐ offen |
 | A | 3d | Inbetriebnahme Strom (Nutzer) + Merge nach `master` | alle | 3a–3c | ☐ offen |
@@ -380,6 +380,9 @@ Auf dem Windows-Rechner ist TwinCAT XAE 3.1.4024.62 installiert (TcXaeShell, COM
 - Der Build hat `Heatpump/Heatpump.tmc` (neuer Hash) und `HeatpumpSPS.tsproj` aktualisiert.
   In der `.tsproj` steht jetzt `MAIN.pd.sensor.s0PulseElectricMeter` im Prozessabbild, das `AT %I*` wird also erkannt. Beide Dateien sind mit committet.
   Offen bleiben die Verknüpfung mit Term 18 Kanal 2 und das Aktivieren (Nutzer).
+- **Nachtrag 2026-12-10, Nutzer in XAE:** `MAIN.pd.sensor.s0PulseElectricMeter` mit Term 18 (EL1008) Channel 2 Input verknüpft, Konfiguration aktiviert, Download, online geprüft.
+  Alle Werte wie erwartet (`pd.energy` = 0, `electricMeterPersistent` = 0, `s0PulsesPerKWh` = 2000), die vorhandenen `configValues` blieben erhalten.
+  Hinweis für künftige Anleitungen: Die Überwachungsliste liegt unter **SPS → Fenster → Überwachen 1**, nicht unter „Ansicht“.
 
 ### Schritt 3b (2026-12-10)
 
