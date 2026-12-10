@@ -12,7 +12,7 @@ Erstellt: 2026-12-09 (Grilling-Session). Geändert: 2026-12-10 (Strommessung vor
 |---|---|---|---|---|---|
 | – | 1 | Manuals herunterladen | SPS | – | ☑ erledigt 2026-12-09 |
 | – | 2 | Dokumentation (Konzept, Klemmenplan, CLAUDE.md) | SPS | – | ☑ erledigt 2026-12-09 |
-| A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☐ offen |
+| A | 3a | SPS: S0-Strommessung + `FB_Energy` + MAIN-Aufruf | SPS | – | ☑ erledigt 2026-12-10 (Build/Verknüpfung in XAE durch Nutzer offen) |
 | A | 3b | HMI: Strom-Kachel + Settings-Abgleich | HMI | 3a | ☐ offen (Branch am 2026-12-10 angelegt, mit pressureLowMin-Fix) |
 | A | 3c | InfluxDB: P_el + Zählerstand | InfluxDb (+ SPS-Doku) | 3a | ☐ offen |
 | A | 3d | Inbetriebnahme Strom (Nutzer) + Merge nach `master` | alle | 3a–3c | ☐ offen |
@@ -332,3 +332,38 @@ Grund: Der Wärmezähler ist noch nicht geliefert, und offen ist, ob das Modbus-
     Mit TwoWay könnte das HMI einen Wert unter 0,8 auf 0,8 korrigieren und zurückschreiben. Dann würde die Niederdruck-Abschaltschwelle unbemerkt steigen.
     Deshalb ist `min-value` auf 0,2 gesenkt (max. 2,2 unverändert) und der falsch kopierte Tooltip korrigiert.
   - Wirkt erst, wenn der Nutzer das HMI in XAE veröffentlicht (geht auch zusammen mit 3b).
+
+### Schritt 3a (2026-12-10)
+
+Neu: `DUTs/ST_Energy.TcDUT`, `DUTs/ST_ElectricMeterPersistent.TcDUT`, `POUs/energy/FB_ElectricMeter.TcPOU`, `POUs/energy/FB_Energy.TcPOU`.
+Geändert: `ST_Sensor` (`s0PulseElectricMeter AT %I*`), `ST_ProcessData` (`energy`), `ST_ConfigValues` (`s0PulsesPerKWh`, `electricMeterSetReading`), `GVL` (`electricMeterPersistent` im PERSISTENT-Block), `MAIN` (`fbEnergy(pd := pd);` nach `fbProcessdata`), `Heatpump.plcproj` (4 Dateien, Ordner `POUs\energy`).
+Doku: `doc/COP-Messung.md` 6 (Formeln wie umgesetzt), `CLAUDE.md` (MAIN-Baum, DUT-Anzahl).
+
+Abweichungen und Entscheidungen:
+- **`pd` als `REFERENCE TO ST_ProcessData` in VAR_INPUT** statt VAR_IN_OUT: So macht es `FB_ProcessData` tatsächlich; der Plan hatte das Muster falsch beschrieben.
+- **P_el-Messfenster von Impuls zu Impuls** (≥ 30 s) statt eines festen Zeitfensters: kein ±1-Impuls-Fehler, P_el ändert sich alle ≈ 30 s.
+- **Zusätzlich: Abfall ohne Impulse.** Ohne diese Regel zeigte P_el nach dem Abschalten bis zu ≈ 60 s lang noch die Betriebsleistung, auch in InfluxDB.
+  Jetzt gilt die physikalische Obergrenze (Energie eines Impulses / Zeit seit dem letzten Impuls), sobald sie unter die Hälfte des Fensterwerts fällt.
+  Die Hälfte statt des vollen Werts, weil sonst normale Schwankungen des Impulsabstands P_el um einige Prozent nach unten ziehen (in der Simulation sichtbar).
+- **Neue `ST_ConfigValues`-Parameter am Strukturende** (nicht vor „Limits“ wie bei den Wasserstand-Parametern): Die Struktur ist persistent.
+  Am Ende angehängt behalten die vorhandenen Einträge, auch die Druck-Grenzwerte, ihre Lage. Das gilt für jede Art der Wiederherstellung. Kommentar im Code ergänzt.
+- **Abgleich-Log** mit `LREAL_TO_FMTSTR` (Tc2_Utilities, im Projekt referenziert, bisher nicht benutzt).
+- `s0PulsesPerKWh = 0`: keine Division; Zählerstand und P_el bleiben stehen, ein Abgleich bleibt offen, bis der Wert wieder > 0 ist.
+
+Prüfung ohne TwinCAT (Linux):
+- XML aller TcPOU/TcDUT/TcGVL und `Heatpump.plcproj` wohlgeformt, alle `Compile`-Pfade vorhanden, keine doppelten GUIDs.
+- Die Logik von `FB_ElectricMeter` wurde 1:1 in Python nachgebildet (10-ms-Zyklus, TON/R_TRIG-Verhalten) und mit 13 Szenarien geprüft, alle bestanden:
+  2,5 kW stationär exakt; Zählerstand = echte Energie ± 1 Impuls; nach dem Abschalten 0,89 kW nach 2 s und 0,18 kW nach 10 s; Standby 40 W → 0,04 kW; 20 W → 0;
+  Anlauf; Abgleich auf 6171,73 kWh (Parameter danach 0, Log-Eintrag, zählt weiter); `s0PulsesPerKWh = 0`; Schwankung 2,2/2,8 kW → 2,49–2,52 kW.
+  Gegenprobe: Ohne Abfallregel, ohne Timeout oder ohne den Faktor ½ schlagen die passenden Szenarien fehl.
+
+Nutzer-Aktionen in XAE:
+1. **Vor dem Download** die aktuellen Settings-Werte notieren (Screenshot der HMI-Seite Settings). `ST_ConfigValues` ist persistent und wurde erweitert.
+   Falls TwinCAT die gespeicherten `configValues` dabei verwirft, gelten die Defaults aus dem Code. Dann die notierten Werte wieder eintragen.
+2. Projekt bauen. Erwartet: keine Fehler. Besonders prüfen: `LREAL_TO_FMTSTR` wird gefunden (Tc2_Utilities).
+3. I/O: `MAIN.pd.sensor.s0PulseElectricMeter` mit Term 18 (EL1008) Channel 2 Input verknüpfen.
+4. Konfiguration aktivieren, einloggen, Download.
+5. Online prüfen: `MAIN.pd.energy` und `GVL.electricMeterPersistent.pulseCount` (zählt erst nach der S0-Verdrahtung aus 3d).
+   Abgleich vorerst in XAE (`GVL.configValues.electricMeterSetReading` schreiben), bis das Settings-Feld aus 3b da ist.
+6. **Hinweis für 3d:** Persistente Daten sichert TwinCAT beim geordneten Herunterfahren.
+   Ob ein Stromausfall Impulse kostet, hängt von der USV-/NOVRAM-Ausstattung des CX ab. Nach dem ersten Spannungsausfall den Zählerstand mit dem Display vergleichen und bei Bedarf neu abgleichen.

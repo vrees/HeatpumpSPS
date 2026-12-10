@@ -5,6 +5,7 @@
 VAR
 	fbStateMachine				:	FB_StateMachine;
 	fbProcessdata				:   FB_Processdata;
+	fbEnergy					:	FB_Energy;
 	pd 							: 	ST_ProcessData;	
 END_VAR
 ]]></Declaration>
@@ -12,6 +13,8 @@ END_VAR
       <ST><![CDATA[GVL.fbLocalTime(bEnable := TRUE, dwCycle := 5);
 
 fbProcessdata(pd := pd);
+
+fbEnergy(pd := pd);
 
 fbStateMachine(pd := pd);
 

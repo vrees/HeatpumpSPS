@@ -8,6 +8,7 @@
         sensor				: ST_Sensor;  (* Instanz von Sensor *)
         actor				: ST_Actor;  (* Instanz von Actor *)
         incident			: ST_Incident;  (* Instanz von Incident *)
+        energy				: ST_Energy;  (* Energiemessung: Stromzähler (Phase A), später Wärmezähler und COP *)
         waitCounter			: INT;  (* Integer *)
         messages			: ARRAY[1..10] OF ST_FailureMessage;  (* Set als Array, maximale Anzahl definieren *)
     END_STRUCT

@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <DUT Name="ST_ElectricMeterPersistent" Id="{42bb9d1a-ca05-4d6e-8b3b-bed7dc75926b}">
+    <Declaration><![CDATA[(* Persistente Daten des Stromzählers (GVL.electricMeterPersistent).
+   Bewusst eine eigene Struktur: Wird sie geändert, kann TwinCAT beim Download die gespeicherten Werte verwerfen.
+   Deshalb nicht erweitern; COP-Daten kommen in eine eigene Struktur (ST_CopPersistent, Schritt 5). *)
+TYPE ST_ElectricMeterPersistent :
+STRUCT
+	pulseCount				:	ULINT;		// S0-Impulse seit Inbetriebnahme
+	offsetKWh				:	LREAL;		// Offset [kWh], beim Abgleich (configValues.electricMeterSetReading) so gesetzt, dass der Zählerstand dem Display entspricht
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

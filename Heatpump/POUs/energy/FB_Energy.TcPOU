@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_Energy" Id="{aeb4ed9c-c204-4596-9f70-7849e0b9f20a}" SpecialFunc="None">
+    <Declaration><![CDATA[(* Energiemessung: ruft die Zähler-FBs auf und schreibt nach pd.energy.
+   Phase A: Stromzähler (S0). Phase B ergänzt hier FB_HeatMeterModbus und FB_CopCalculator.
+   Keine Rückwirkung auf FB_StateMachine. *)
+FUNCTION_BLOCK FB_Energy
+VAR_INPUT
+	pd					:	REFERENCE TO ST_ProcessData;
+END_VAR
+VAR
+	fbElectricMeter		:	FB_ElectricMeter;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fbElectricMeter(pd := pd);
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

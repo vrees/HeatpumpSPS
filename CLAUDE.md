@@ -28,8 +28,8 @@ This is a TwinCAT 3 PLC project for controlling a water/water heat pump system. 
 - **HeatpumpScope** (.tcmproj) - Measurement/monitoring project
 
 **PLC Project:** `Heatpump/Heatpump.plcproj`
-- `POUs/` - Program Organization Units (control logic)
-- `DUTs/` - Data Unit Types (20 structures/enums)
+- `POUs/` - Program Organization Units (control logic; `POUs/energy/` energy metering)
+- `DUTs/` - Data Unit Types (22 structures/enums)
 - `GVLs/` - Global Variable Lists (configuration, error history)
 - `_Config/IO/` - EtherCAT I/O module configuration
 - `_Libraries/` - Beckhoff automation libraries
@@ -42,6 +42,7 @@ This is a TwinCAT 3 PLC project for controlling a water/water heat pump system. 
 ```
 MAIN
 ├── fbProcessdata (FB_Processdata) - Sensor data acquisition & conversion
+├── fbEnergy (FB_Energy) - Energy metering (electric meter via S0; heat meter/COP in phase B)
 ├── fbStateMachine (FB_StateMachine) - State-based control logic
 └── pd (ST_ProcessData) - Shared process data structure
 ```

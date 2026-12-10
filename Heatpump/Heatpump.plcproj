@@ -76,6 +76,12 @@
     <Compile Include="DUTs\ST_Sensor.TcDUT">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="DUTs\ST_Energy.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="DUTs\ST_ElectricMeterPersistent.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="GVLs\GVL.TcGVL">
       <SubType>Code</SubType>
       <LinkAlways>true</LinkAlways>
@@ -111,6 +117,12 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="POUs\MAIN.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="POUs\energy\FB_ElectricMeter.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="POUs\energy\FB_Energy.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="POUs\utils\calculateTargetTemperatureOn.TcPOU">
@@ -169,6 +181,7 @@
     <Folder Include="DUTs" />
     <Folder Include="GVLs" />
     <Folder Include="POUs\utils" />
+    <Folder Include="POUs\energy" />
     <Folder Include="VISUs" />
     <Folder Include="POUs" />
   </ItemGroup>

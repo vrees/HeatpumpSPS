@@ -496,15 +496,22 @@ Am besten bei geringer Last, damit zwischen Ablesen und Eingabe kaum Impulse anf
 
 ### Elektrische Energie und Leistung
 
+Umgesetzt in `POUs/energy/FB_ElectricMeter.TcPOU` (Schritt 3a):
+
 ```
-energyElectricTotal [kWh] = Offset + Impulse / s0PulsesPerKWh
-P_el [kW]                 = (N / s0PulsesPerKWh) / Δt_N [s] × 3600     (N Impulse im gleitenden Fenster ≈ 30 s)
+energyElectricTotal [kWh] = offsetKWh + pulseCount / s0PulsesPerKWh
+P_el [kW]                 = (N / s0PulsesPerKWh) × 3600 / T [s]
+                            Messfenster von Impuls zu Impuls, T ≥ 30 s, N = Impulse im Fenster (ohne Startimpuls)
+P_el                      = 3600 / (s0PulsesPerKWh × t [s]),  sobald das < P_Fenster / 2 ist   (t = Zeit seit dem letzten Impuls)
 P_el                      = 0, wenn > 60 s kein Impuls
 ```
 
-Beispiel 2,5 kW: 1,39 Impulse/s, also ca. 42 Impulse in 30 s. Die Quantisierung liegt damit bei ca. 2,4 %.
-Wegen des 60-s-Timeouts zeigt die SPS Leistungen **unter 30 W als 0** an (Standby).
-Die Energie zählt trotzdem jeden Impuls.
+- Das Fenster beginnt und endet an einem Impuls. Deshalb gibt es keinen Zählfehler von ±1 Impuls; die Unschärfe ist nur der SPS-Zyklus (10 ms auf ≥ 30 s).
+  P_el wird alle ≈ 30 s neu berechnet. Nach dem Verdichterstart dauert es also bis zu ≈ 60 s, bis P_el den Betriebswert zeigt.
+- **Abfall ohne Impulse:** Seit dem letzten Impuls ist höchstens die Energie eines Impulses geflossen. Bleibt der nächste Impuls länger als den doppelten mittleren Abstand aus (z. B. Verdichter aus), zeigt die SPS diese Obergrenze.
+  P_el fällt dadurch sofort ab: von 2,5 kW auf < 0,9 kW nach 2 s und < 0,2 kW nach 10 s.
+  Erst ab dem doppelten Abstand, damit normale Schwankungen des Impulsabstands P_el nicht verfälschen.
+- Wegen des 60-s-Timeouts zeigt die SPS Leistungen **unter 30 W als 0** an (Standby). Die Energie zählt trotzdem jeden Impuls.
 
 ### Live-Wärmeleistung und Live-COP
 

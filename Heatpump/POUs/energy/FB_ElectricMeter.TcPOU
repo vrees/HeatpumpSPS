@@ -1,0 +1,103 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="FB_ElectricMeter" Id="{f8b7e555-3849-4bfc-a7f0-dac98cc32b7c}" SpecialFunc="None">
+    <Declaration><![CDATA[(* Stromzähler DRT428DC-V3 über den S0-Impulsausgang (EL1008 Term 18 Kanal 2, 2000 Imp./kWh, 30 ms).
+   - Zählerstand: Offset + Impulse / s0PulsesPerKWh. Impulse und Offset liegen persistent in GVL.electricMeterPersistent.
+   - P_el: mittlere Leistung in einem Messfenster. Es läuft von Impuls zu Impuls und dauert mindestens WINDOW_MIN.
+     Weil das Fenster an Impulsen beginnt und endet, entsteht kein Zählfehler von ±1 Impuls.
+   - Bleiben Impulse aus (z. B. Verdichter aus), fällt P_el ab und ist nach PULSE_TIMEOUT 0.
+   - Abgleich: configValues.electricMeterSetReading > 0 setzt den Offset so, dass der Zählerstand dem eingetragenen
+     Display-Wert entspricht; danach wird der Parameter wieder 0. *)
+FUNCTION_BLOCK FB_ElectricMeter
+VAR_INPUT
+	pd					:	REFERENCE TO ST_ProcessData;
+END_VAR
+VAR
+	rtPulse				:	R_TRIG;		// steigende Flanke des S0-Impulses
+	tonWindow			:	TON;		// Dauer des laufenden Messfensters
+	tonSincePulse		:	TON;		// Zeit seit dem letzten Impuls
+	bWindowActive		:	BOOL;		// Messfenster läuft (beginnt mit einem Impuls)
+	nWindowPulses		:	UDINT;		// Impulse im laufenden Messfenster, ohne den Startimpuls
+	fPowerWindow		:	LREAL;		// P_el aus dem letzten abgeschlossenen Messfenster [kW]
+	fPulsesPerKWh		:	LREAL;		// configValues.s0PulsesPerKWh als LREAL
+	fSecSincePulse		:	LREAL;		// Zeit seit dem letzten Impuls [s]
+	fPowerLimit			:	LREAL;		// höchstmögliche mittlere Leistung seit dem letzten Impuls [kW]
+END_VAR
+VAR CONSTANT
+	WINDOW_MIN			:	TIME := T#30S;	// Mindestdauer des Messfensters, glättet P_el
+	PULSE_TIMEOUT		:	TIME := T#60S;	// ohne Impuls so lange -> P_el = 0 (bei 2000 Imp./kWh: unter 30 W)
+	TIMER_LIMIT			:	TIME := T#24H;	// Obergrenze der Zeitmessung, ET bleibt dort stehen
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fPulsesPerKWh := UINT_TO_LREAL(GVL.configValues.s0PulsesPerKWh);
+
+(* Zählerstand-Abgleich: Display-Wert [kWh] im HMI (Settings) oder in XAE eintragen *)
+IF GVL.configValues.electricMeterSetReading > 0 AND fPulsesPerKWh > 0 THEN
+	GVL.electricMeterPersistent.offsetKWh := GVL.configValues.electricMeterSetReading
+		- ULINT_TO_LREAL(GVL.electricMeterPersistent.pulseCount) / fPulsesPerKWh;
+	LogMessage(E_LogType.INFO, 'Stromzähler abgeglichen auf [kWh]: ', LREAL_TO_FMTSTR(GVL.configValues.electricMeterSetReading, 2, TRUE));
+	GVL.configValues.electricMeterSetReading := 0;
+END_IF
+
+(* Zeitmessung: ET ist danach aktuell für diesen Zyklus *)
+rtPulse(CLK := pd.sensor.s0PulseElectricMeter);
+tonWindow(IN := bWindowActive, PT := TIMER_LIMIT);
+tonSincePulse(IN := bWindowActive, PT := TIMER_LIMIT);
+
+(* Impuls zählen, Messfenster führen *)
+IF rtPulse.Q THEN
+	GVL.electricMeterPersistent.pulseCount := GVL.electricMeterPersistent.pulseCount + 1;
+
+	IF NOT bWindowActive THEN
+		(* erster Impuls nach dem Start oder nach dem Timeout: Messfenster beginnt *)
+		bWindowActive := TRUE;
+		nWindowPulses := 0;
+		tonWindow(IN := FALSE);
+		tonWindow(IN := TRUE, PT := TIMER_LIMIT);
+	ELSE
+		nWindowPulses := nWindowPulses + 1;
+		IF tonWindow.ET >= WINDOW_MIN AND fPulsesPerKWh > 0 THEN
+			(* Fenster abschließen: Energie der Impulse [kWh] / Fensterdauer [h] *)
+			fPowerWindow := (UDINT_TO_LREAL(nWindowPulses) / fPulsesPerKWh) * 3600000.0 / TIME_TO_LREAL(tonWindow.ET);
+			(* neues Fenster beginnt mit diesem Impuls *)
+			nWindowPulses := 0;
+			tonWindow(IN := FALSE);
+			tonWindow(IN := TRUE, PT := TIMER_LIMIT);
+		END_IF
+	END_IF
+
+	tonSincePulse(IN := FALSE);
+	tonSincePulse(IN := TRUE, PT := TIMER_LIMIT);
+END_IF
+
+(* Timeout: zu lange kein Impuls -> P_el = 0, der nächste Impuls startet ein neues Fenster *)
+IF bWindowActive AND tonSincePulse.ET >= PULSE_TIMEOUT THEN
+	bWindowActive := FALSE;
+	nWindowPulses := 0;
+	fPowerWindow := 0;
+END_IF
+
+(* Zählerstand *)
+IF fPulsesPerKWh > 0 THEN
+	pd.energy.energyElectricTotal := GVL.electricMeterPersistent.offsetKWh
+		+ ULINT_TO_LREAL(GVL.electricMeterPersistent.pulseCount) / fPulsesPerKWh;
+END_IF
+
+(* Leistung. Seit dem letzten Impuls ist höchstens die Energie eines Impulses geflossen, die mittlere Leistung seither
+   ist also höchstens fPowerLimit. Liegt die Grenze unter der Hälfte des Fensterwerts (Impuls bleibt länger als den
+   doppelten Abstand aus, z. B. Verdichter aus), gilt die Grenze. Normale Schwankungen des Impulsabstands wirken so nicht. *)
+pd.energy.powerElectric := LREAL_TO_REAL(fPowerWindow);
+IF bWindowActive AND fPowerWindow > 0 AND fPulsesPerKWh > 0 THEN
+	fSecSincePulse := TIME_TO_LREAL(tonSincePulse.ET) / 1000.0;
+	IF fSecSincePulse > 0 THEN
+		fPowerLimit := 3600.0 / (fPulsesPerKWh * fSecSincePulse);
+		IF fPowerLimit < fPowerWindow / 2 THEN
+			pd.energy.powerElectric := LREAL_TO_REAL(fPowerLimit);
+		END_IF
+	END_IF
+END_IF
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

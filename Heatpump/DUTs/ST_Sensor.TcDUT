@@ -20,6 +20,7 @@
         boilerHeatRequest				AT %I*	: BOOL;  // Boiler LadePumpe ist eingeschaltet - EL1008.1*)
         userConfirmation				AT %I*	: BOOL;  // Taster für Ein-/Aus-Quittierung - EL1008.2*) 
 		photovoltaicSurplus				AT %I*	: BOOL;  // Photovoltaik Überschuss - gemeldet vom PV-WechselrichterEL1008.4*)
+		s0PulseElectricMeter			AT %I*	: BOOL;  // S0-Impuls Stromzähler DRT428DC-V3 (2000 Imp./kWh, 30 ms) - EL1008 Term 18 Kanal 2
 		photovoltaicBoost				  		: BOOL;  // Photovoltaik Boost - ist kein Sensor - sondern per Click einschaltbar*)
 		waterLevel								: REAL;  // Wasserstand der Quelle in cm (von Home Assistant)
 		waterLevelValid							: BOOL;  // TRUE, wenn innerhalb des Timeouts ein Wasserstand von Home Assistant empfangen wurde
